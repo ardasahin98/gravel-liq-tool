@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravel Liquefaction Tool – Probabilistic DPT- and VS-based triggering assessment</title>
+<meta name="description" content="Estimate the probability of liquefaction triggering in gravelly soils from Dynamic Penetration Test (DPT) blow counts or shear wave velocity (VS), following Cetin, Sahin, Zhou and Xia (2026).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314283f'/%3E%3Ccircle cx='10' cy='20' r='5' fill='%23c9a227'/%3E%3Ccircle cx='21' cy='13' r='6' fill='%23e7f0f9'/%3E%3Ccircle cx='22' cy='24' r='3' fill='%23c9a227'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=1.0.4">
+<link rel="stylesheet" href="css/gravel.css?v=1.0.4">
+<script src="vendor/plotly.min.js"></script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>Gravel Liquefaction Triggering Tool</h1>
+    <p>Probabilistic DPT- and V<sub>S</sub>-based liquefaction triggering assessment of gravelly soils · Cetin, Sahin, Zhou and Xia (2026)</p>
+  </div>
+  <nav>
+    <a href="#tool">Tool</a>
+    <!-- About pages open in a new tab so the inputs are kept -->
+    <div class="navdrop">
+      <button type="button" class="navdrop-btn" aria-haspopup="true" aria-expanded="false">About <span class="caret" aria-hidden="true">▾</span></button>
+      <div class="navdrop-menu" role="menu">
+        <a role="menuitem" href="about.html#inputs" target="_blank" rel="noopener">Inputs</a>
+        <a role="menuitem" href="about.html#method" target="_blank" rel="noopener">Method</a>
+        <a role="menuitem" href="about.html#applicability" target="_blank" rel="noopener">Applicability</a>
+        <a role="menuitem" href="about.html#symbols" target="_blank" rel="noopener">List of symbols</a>
+        <a role="menuitem" href="about.html#cite" target="_blank" rel="noopener">Citation</a>
+        <a role="menuitem" href="about.html#license" target="_blank" rel="noopener">License</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<div class="loader info">
+  <span>Calculations run in your browser. Your data stays on your computer.</span>
+</div>
+
+<!-- ================= Control panel (horizontal) ================= -->
+<section class="controls" id="tool">
+  <div class="card">
+    <h2><span class="n">1</span>Earthquake and site</h2>
+    <div class="fgrid">
+      <label title="Moment magnitude of the scenario earthquake">M<sub>w</sub> <input type="number" id="iMw" step="0.1" min="4" max="9.5" value="7.5"></label>
+      <label title="Peak ground acceleration at the ground surface, RotD50 component">PGA<sub>RotD50</sub> (g) <input type="number" id="iPga" step="0.01" min="0" value="0.30"></label>
+      <label title="Depth from the ground surface to the groundwater table">GWT depth (m) <input type="number" id="iGwt" step="0.1" min="0" value="1.5"></label>
+      <label title="Time-averaged shear wave velocity of the upper 12 m (12 m divided by the travel time through 0–12 m), used in rd. Blank: computed from the layer VS values when they cover 0–12 m, otherwise 160 m/s. Values above 230 m/s are capped at 230 m/s (Cetin et al. 2026, JGGE).">V<sub>S,12m</sub> (m/s)
+        <input type="number" id="iVs12" step="1" min="50" placeholder="from profile"></label>
+      <label title="Probability of liquefaction used for the reported CRR. Use 50% for an unbiased factor of safety.">P<sub>L</sub> for CRR (%) <input type="number" id="iPl" step="1" min="1" max="99" value="50"></label>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">2</span>In-situ tests</h2>
+    <div class="fgrid one">
+      <label title="Measured DPT hammer energy ratio. Blow counts are corrected to 90% (C_E = ER/90).">DPT hammer energy ratio, ER (%)
+        <span class="inrow"><input type="number" id="iEr" step="1" min="30" max="110" value="90"><span class="muted" id="ceTxt">C<sub>E</sub> = 1.000</span></span></label>
+      <label>Critical layer, DPT model <select id="iCritDPT"><option value="auto">Auto (highest PL)</option></select></label>
+      <label>Critical layer, V<sub>S</sub> model <select id="iCritVS"><option value="auto">Auto (highest PL)</option></select></label>
+    </div>
+    <div class="muted" style="margin-top:6px">DPT: 120 kg hammer, 100 cm drop, 74 mm cone; N<sub>field</sub> = blows per 30 cm. Auto skips layers with GC &lt; 20%.</div>
+  </div>
+
+  <div class="card">
+    <h2><span class="n">3</span>Project and examples</h2>
+    <div class="stack small">
+      <div class="row">
+        <span class="muted">Examples:</span>
+        <button class="btn sm" data-example="1" title="Synthetic site, Mw 8.0, DPT and VS">Example 1</button>
+        <button class="btn sm" data-example="2" title="Synthetic site, Mw 6.5, DPT and VS">Example 2</button>
+        <button class="btn sm" data-example="3" title="Synthetic site with a deep water table, Mw 7.5, DPT and VS">Example 3</button>
+        <button class="btn sm" data-example="4" title="Synthetic site, Mw 7.0, VS only">Example 4</button>
+      </div>
+      <div class="fgrid two">
+        <label>Project <input type="text" id="pProject" placeholder="Project name"></label>
+        <label>Site / boring <input type="text" id="pSite" placeholder="e.g. BH-1"></label>
+        <label>Prepared by <input type="text" id="pBy"></label>
+        <label>Date <input type="date" id="pDate"></label>
+      </div>
+      <label class="notes">Notes <textarea id="pNotes" rows="1" placeholder="Shown in the report"></textarea></label>
+      <label class="drop" id="importDrop" title="Import inputs from a JSON file (saved by this tool or the JSON template) or an Excel file made from the Excel template">
+        <input type="file" id="importFile" accept=".json,.xlsx,.xlsm,.xls,.csv,.ods,application/json">
+        <strong>Import JSON or Excel</strong> <span class="muted">drop a file here or click to browse</span>
+      </label>
+      <div class="imp-msg" id="importMsg" role="status" hidden></div>
+      <div class="row">
+        <span class="muted">Templates:</span>
+        <a class="btn sm" href="templates/Gravel_Liquefaction_Template.xlsx" download title="Excel template with Site and Layers sheets">Excel</a>
+        <a class="btn sm" href="templates/Gravel_Liquefaction_Template.json" download title="JSON template in the format saved by the tool">JSON</a>
+        <span class="spacer"></span>
+        <button class="btn sm" id="saveJson" type="button" title="Save the current inputs as JSON">Save inputs</button>
+        <button class="btn sm" id="clearAll" type="button">Clear</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="card exportcard">
+    <h2>Export</h2>
+    <div class="exp-col">
+      <button class="btn sm" id="expCsv" disabled title="Layer-by-layer results as CSV, in a .zip with a disclaimer">Results (CSV)</button>
+      <button class="btn sm" id="expDocx" disabled title="Word report with inputs, warnings, results, figures and equations">Report (.docx)</button>
+      <button class="btn sm" id="expPrint" disabled title="Print the page or save it as PDF">Print</button>
+    </div>
+    <div class="muted small" style="margin-top:6px">Files are built in your browser; nothing is uploaded.</div>
+  </div>
+</section>
+
+<!-- ================= Soil profile ================= -->
+<section class="profile-wrap">
+  <div class="card" id="profileCard">
+    <h2><span class="n">4</span>Soil profile
+      <span class="h2-actions">
+        <button class="btn sm" id="addLayer" type="button">+ Add layer</button>
+        <a class="symlink" href="about.html#inputs" target="_blank" rel="noopener" title="Open the input description in a new tab">ⓘ Inputs</a>
+      </span>
+    </h2>
+    <div class="tblwrap ptbl-wrap"><table class="tbl ptbl" id="pTable">
+      <thead><tr>
+        <th title="Layer number">#</th>
+        <th title="Depth to the top of the layer">From<br><span class="u">(m)</span></th>
+        <th title="Depth to the bottom of the layer">To<br><span class="u">(m)</span></th>
+        <th class="l" title="Soil description (optional)">Description</th>
+        <th title="Total unit weight above the water table. Blank: Eq. (3), γd = 18.5 + 3·log10(D50)">γ above<br><span class="u">(kN/m³)</span></th>
+        <th title="Total unit weight below the water table. Blank: Eq. (3) + 2.0 kN/m³">γ below<br><span class="u">(kN/m³)</span></th>
+        <th title="Median grain size">D<sub>50</sub><br><span class="u">(mm)</span></th>
+        <th title="Gravel content (> 4.75 mm). The database has GC ≥ 20%.">GC<br><span class="u">(%)</span></th>
+        <th title="Fines content (< 0.075 mm)">FC<br><span class="u">(%)</span></th>
+        <th title="Depth at which the layer is evaluated. Blank: mid-depth.">Eval. depth<br><span class="u">(m)</span></th>
+        <th title="Field DPT blow count per 30 cm of penetration (sum of three 10 cm intervals)">DPT-N<sub>field</sub><br><span class="u">(blows/30 cm)</span></th>
+        <th title="Field shear wave velocity at the evaluation depth">V<sub>S</sub><br><span class="u">(m/s)</span></th>
+        <th title="Optional CSR from a site response analysis; replaces Eq. (4)">CSR<br><span class="u">override</span></th>
+        <th class="l" title="Applicability checks">Checks</th>
+        <th></th>
+      </tr></thead>
+      <tbody id="pBody"></tbody>
+    </table></div>
+    <div class="muted small" style="margin-top:6px">Enter DPT-N<sub>field</sub>, V<sub>S</sub>, or both. Only submerged layers are evaluated. Grey values are defaults that will be used when a cell is blank.</div>
+  </div>
+</section>
+
+<!-- ================= Workspace ================= -->
+<main class="workspace">
+  <div id="emptyState" class="card empty">
+    <h2>Assess liquefaction triggering in gravelly soils</h2>
+    <p>The tool gives the probability of liquefaction triggering, P<sub>L</sub>, from DPT blow counts or shear wave velocity, with adjustments for earthquake magnitude, effective stress and median grain size.</p>
+    <ol>
+      <li>Enter the earthquake and site inputs (box 1) and the DPT energy ratio (box 2).</li>
+      <li>Add the soil layers in box 4 with DPT-N<sub>field</sub>, V<sub>S</sub>, or both, or load an example.</li>
+      <li>Review P<sub>L</sub>, CRR and FS for the critical layer, the triggering curves, and the results by layer.</li>
+      <li>Or import a JSON or Excel file made from the templates in box 3.</li>
+      <li>Download the results (CSV), a Word report, or save the inputs to continue later.</li>
+    </ol>
+  </div>
+
+  <div id="resView" class="ws" hidden>
+    <!-- ---------- left: summary ---------- -->
+    <div class="leftcol">
+      <div class="card sumcard" id="sumDPT"></div>
+      <div class="card sumcard" id="sumVS"></div>
+      <div class="card" id="warnCard">
+        <h2>Checks</h2>
+        <div id="warnList"></div>
+      </div>
+    </div>
+
+    <!-- ---------- right: plots and tables ---------- -->
+    <div class="rightcol card">
+      <div class="tabs" id="tabs">
+        <button data-tab="curves" class="on">Triggering curves</button>
+        <button data-tab="depth">Depth profiles</button>
+        <button data-tab="table">Results by layer</button>
+        <button data-tab="eqs">Equations</button>
+      </div>
+
+      <div class="tabpane on" id="tab-curves">
+        <div class="row small" style="margin-bottom:6px">
+          <label title="Case histories of Table 4 (mean values)"><input type="checkbox" id="showCases" checked> Case histories (Table 4)</label>
+          <label title="±1 standard deviation of the case-history values"><input type="checkbox" id="showBars" checked> ±1σ bars</label>
+          <label title="Probability curves of Eqs. 10–13"><input type="checkbox" id="showContours" checked> P<sub>L</sub> curves</label>
+          <span class="muted">Reference conditions: M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm. Diamonds: this profile; yellow: critical layer. Large symbols: Class A.</span>
+        </div>
+        <div class="grid2 curves">
+          <div class="plot" id="cDPT"></div>
+          <div class="plot" id="cVS"></div>
+        </div>
+        <p class="muted small" id="figCredit">Redrawn after Fig. 5 of Cetin, Sahin, Zhou and Xia (2026) from the Table 4 case histories. Curves: P<sub>L</sub> = 5, 20, 50, 80 and 95% from Eqs. (10)–(13) with σ<sub>ε</sub> = 0.216 (DPT) and 0.286 (V<sub>S</sub>). FS labels are rounded as in the paper. Case histories excluded from the database (triangles in the paper) are not shown.</p>
+      </div>
+
+      <div class="tabpane" id="tab-depth">
+        <div class="depthgrid">
+          <div class="plot" id="dRes"></div>
+          <div class="plot" id="dCsr"></div>
+          <div class="plot" id="dPl"></div>
+          <div class="plot" id="dFs"></div>
+        </div>
+      </div>
+
+      <div class="tabpane" id="tab-table">
+        <div class="tblwrap"><table class="tbl rtbl" id="rTable"></table></div>
+        <p class="muted small">Every submerged layer is evaluated as if it were the critical layer. ★ marks the critical layer of each model. K factors are relative to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm, so that CRR = CRR<sub>ref</sub>·K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>. DRP: database representativeness probability, 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²) of (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), as in Cetin et al. (2026, JGGE); above 50% well represented, below 5% outlier, below 0.1% use discouraged.</p>
+      </div>
+
+      <div class="tabpane" id="tab-eqs">
+        <div class="doc-inline" id="eqList"></div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>Gravel Liquefaction Tool · v1.0.0 · The top boxes can be stretched from their bottom-right corner · <a href="#" id="resetSizes">Reset box sizes</a> · <a class="btn sm lic-btn" href="about.html#license" target="_blank" rel="noopener">License</a></footer>
+
+<script src="js/data.js?v=1.0.4"></script>
+<script src="js/model.js?v=1.0.4"></script>
+<script src="js/app.js?v=1.0.4"></script>
+<script src="vendor/xlsx.mini.min.js"></script>
+<script src="js/import.js?v=1.0.4"></script>
+<script src="js/export.js?v=1.0.4"></script>
+<script src="js/resize.js?v=1.0.4"></script>
+<script src="js/nav.js?v=1.0.4"></script>
+</body>
+</html>

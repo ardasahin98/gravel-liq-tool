@@ -1,0 +1,36 @@
+# Citation metadata (https://citation-file-format.github.io)
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below, together with the paper that describes the method."
+type: software
+title: "Gravel Liquefaction Triggering Tool"
+version: "1.0.0"
+date-released: "2026-11-17"
+license: BSD-3-Clause
+abstract: >-
+  Static web tool that estimates the probability of liquefaction triggering
+  in gravelly soils from Dynamic Penetration Test (DPT) blow counts or shear
+  wave velocity (VS), with the probabilistic models of Cetin, Sahin, Zhou and
+  Xia (2026). Calculations run in the browser.
+authors:
+  - given-names: "Arda"
+    family-names: "Sahin"
+    email: "arda120222@g.ucla.edu"
+    affiliation: "Department of Civil and Environmental Engineering, University of California, Los Angeles"
+    orcid: "https://orcid.org/0009-0009-7676-6567"
+  - given-names: "K. Onder"
+    family-names: "Cetin"
+    affiliation: "Department of Civil Engineering, Middle East Technical University"
+preferred-citation:
+  type: article
+  title: "Probabilistic seismic liquefaction triggering assessment of gravelly soils"
+  authors:
+    - { given-names: "K. Onder", family-names: "Cetin" }
+    - { given-names: "Arda", family-names: "Sahin" }
+    - { given-names: "Yan-Guo", family-names: "Zhou" }
+    - { given-names: "Peng", family-names: "Xia" }
+  journal: "Bulletin of Earthquake Engineering"
+  volume: 24
+  start: 1259
+  end: 1293
+  year: 2026
+  doi: "10.1007/s10518-025-02348-x"

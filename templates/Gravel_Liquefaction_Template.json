@@ -1,0 +1,93 @@
+{
+  "tool": "Gravel Liquefaction Tool",
+  "version": "1.0.0",
+  "inp": {
+    "mw": 7.0,
+    "pga": 0.35,
+    "gwt": 2.0,
+    "vs12": null,
+    "pl": 50,
+    "er": 88,
+    "critDPT": "auto",
+    "critVS": "auto"
+  },
+  "project": {
+    "project": "Example 3 – illustrative design profile",
+    "site": "BH-1",
+    "by": "",
+    "date": "2026-11-17",
+    "notes": "Hypothetical profile for demonstration only."
+  },
+  "layers": [
+    {
+      "from": 0,
+      "to": 2.0,
+      "desc": "Silty sand fill",
+      "gAbove": 18.0,
+      "gBelow": 19.0,
+      "d50": 0.3,
+      "gc": 5,
+      "fc": 25,
+      "zEval": null,
+      "nField": 8,
+      "vs": 170,
+      "csrUser": null
+    },
+    {
+      "from": 2.0,
+      "to": 5.0,
+      "desc": "Loose sandy gravel (GP)",
+      "gAbove": null,
+      "gBelow": null,
+      "d50": 8,
+      "gc": 55,
+      "fc": 5,
+      "zEval": null,
+      "nField": 9,
+      "vs": 185,
+      "csrUser": null
+    },
+    {
+      "from": 5.0,
+      "to": 8.0,
+      "desc": "Gravelly sand (SW)",
+      "gAbove": null,
+      "gBelow": null,
+      "d50": 3,
+      "gc": 30,
+      "fc": 8,
+      "zEval": null,
+      "nField": 12,
+      "vs": 200,
+      "csrUser": null
+    },
+    {
+      "from": 8.0,
+      "to": 12.0,
+      "desc": "Medium dense sandy gravel (GW)",
+      "gAbove": null,
+      "gBelow": null,
+      "d50": 15,
+      "gc": 65,
+      "fc": 4,
+      "zEval": null,
+      "nField": 22,
+      "vs": 270,
+      "csrUser": null
+    },
+    {
+      "from": 12.0,
+      "to": 16.0,
+      "desc": "Dense gravel (GW)",
+      "gAbove": null,
+      "gBelow": null,
+      "d50": 20,
+      "gc": 70,
+      "fc": 3,
+      "zEval": null,
+      "nField": 35,
+      "vs": 330,
+      "csrUser": null
+    }
+  ]
+}

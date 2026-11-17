@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gravel Liquefaction Tool – Inputs, method and citation</title>
+<meta name="description" content="Estimate the probability of liquefaction triggering in gravelly soils from Dynamic Penetration Test (DPT) blow counts or shear wave velocity (VS), following Cetin, Sahin, Zhou and Xia (2026).">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314283f'/%3E%3Ccircle cx='10' cy='20' r='5' fill='%23c9a227'/%3E%3Ccircle cx='21' cy='13' r='6' fill='%23e7f0f9'/%3E%3Ccircle cx='22' cy='24' r='3' fill='%23c9a227'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=1.0.4">
+<link rel="stylesheet" href="css/gravel.css?v=1.0.4">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <h1>Gravel Liquefaction Triggering Tool</h1>
+    <p>Probabilistic DPT- and V<sub>S</sub>-based liquefaction triggering assessment of gravelly soils · Cetin, Sahin, Zhou and Xia (2026)</p>
+  </div>
+  <nav>
+    <a href="index.html">Tool</a>
+    <div class="navdrop">
+      <button type="button" class="navdrop-btn" aria-haspopup="true" aria-expanded="false">About <span class="caret" aria-hidden="true">▾</span></button>
+      <div class="navdrop-menu" role="menu">
+        <a role="menuitem" href="#inputs">Inputs</a>
+        <a role="menuitem" href="#method">Method</a>
+        <a role="menuitem" href="#applicability">Applicability</a>
+        <a role="menuitem" href="#symbols">List of symbols</a>
+        <a role="menuitem" href="#cite">Citation</a>
+        <a role="menuitem" href="#license">License</a>
+      </div>
+    </div>
+  </nav>
+</header>
+
+<div class="doc" style="margin-top:6px">
+  <section id="inputs">
+    <h2>Inputs</h2>
+    <p>All inputs are in SI units. Enter them in the boxes of the tool, load an example, or import a file made from one of the templates: <a href="templates/Gravel_Liquefaction_Template.xlsx" download>Excel template</a> or <a href="templates/Gravel_Liquefaction_Template.json" download>JSON template</a>. Inputs saved with <b>Save inputs</b> can be imported again later.</p>
+    <h3>Earthquake and site (box 1)</h3>
+    <table class="tbl" style="max-width:900px">
+      <thead><tr><th style="text-align:left">Input</th><th style="text-align:left">Unit</th><th style="text-align:left">Notes</th></tr></thead>
+      <tbody>
+        <tr><td>M<sub>w</sub></td><td style="text-align:left">–</td><td style="text-align:left">Moment magnitude. The database covers 6.0–9.2.</td></tr>
+        <tr><td>PGA<sub>RotD50</sub></td><td style="text-align:left">g</td><td style="text-align:left">Peak ground acceleration at the ground surface (RotD50), including site effects.</td></tr>
+        <tr><td>GWT depth</td><td style="text-align:left">m</td><td style="text-align:left">Depth to the groundwater table. Pore pressure is hydrostatic below it (γ<sub>w</sub> = 9.81 kN/m³).</td></tr>
+        <tr><td>V<sub>S,12m</sub></td><td style="text-align:left">m/s</td><td style="text-align:left">Time-averaged V<sub>S</sub> of the upper 12 m: 12 m divided by the travel time Σ h<sub>i</sub>/V<sub>S,i</sub> through 0–12 m. Leave blank to compute it from the layer V<sub>S</sub> values (they must cover 0–12 m); otherwise 160 m/s is used, as in the paper. Values above 230 m/s are capped at 230 m/s in r<sub>d</sub> (Cetin et al. 2026, JGGE).</td></tr>
+        <tr><td>r<sub>d</sub></td><td style="text-align:left">–</td><td style="text-align:left">Not an input: computed for each layer at its evaluation depth with Cetin and Seed (2004), Eq. 12. To use CSR from a site response analysis, enter it in the CSR override column.</td></tr>
+        <tr><td>P<sub>L</sub> for CRR</td><td style="text-align:left">%</td><td style="text-align:left">Probability for the reported CRR. FS always uses CRR at P<sub>L</sub> = 50%.</td></tr>
+      </tbody>
+    </table>
+    <h3>In-situ tests (box 2)</h3>
+    <ul>
+      <li><b>DPT hammer energy ratio, ER</b>: measured energy ratio of the DPT hammer (120 kg hammer, 100 cm drop, 74 mm cone with a 60° apex). Blow counts are corrected to the 90% reference energy with C<sub>E</sub> = ER/90. The database values were measured between 89% and 91%.</li>
+      <li><b>Critical layer</b>: <b>Auto</b> picks, for each model, the submerged layer with GC ≥ 20% and the highest P<sub>L</sub>. A layer can also be chosen by hand.</li>
+    </ul>
+    <h3>Soil profile (box 4)</h3>
+    <table class="tbl" style="max-width:900px">
+      <thead><tr><th style="text-align:left">Column</th><th style="text-align:left">Unit</th><th style="text-align:left">When blank</th></tr></thead>
+      <tbody>
+        <tr><td>From, To</td><td style="text-align:left">m</td><td style="text-align:left">Required. Layers should cover the profile from the ground surface without gaps.</td></tr>
+        <tr><td>Description</td><td style="text-align:left">–</td><td style="text-align:left">Optional.</td></tr>
+        <tr><td>γ above, γ below</td><td style="text-align:left">kN/m³</td><td style="text-align:left">Eq. (3): γ<sub>d</sub> = 18.5 + 3·log<sub>10</sub>(D<sub>50</sub>) above the water table and γ<sub>d</sub> + 2.0 below it (Chen and Kulhawy 2014, as adopted in the paper).</td></tr>
+        <tr><td>D<sub>50</sub></td><td style="text-align:left">mm</td><td style="text-align:left">4.75 mm (reference value of Fig. 5) with a warning.</td></tr>
+        <tr><td>GC, FC</td><td style="text-align:left">%</td><td style="text-align:left">Used only for the applicability checks.</td></tr>
+        <tr><td>Eval. depth</td><td style="text-align:left">m</td><td style="text-align:left">Mid-depth of the layer.</td></tr>
+        <tr><td>DPT-N<sub>field</sub></td><td style="text-align:left">blows/30 cm</td><td style="text-align:left">Layer not evaluated with the DPT model.</td></tr>
+        <tr><td>V<sub>S</sub></td><td style="text-align:left">m/s</td><td style="text-align:left">Layer not evaluated with the V<sub>S</sub> model.</td></tr>
+        <tr><td>CSR override</td><td style="text-align:left">–</td><td style="text-align:left">CSR from Eq. (4). A value entered here (for example from a site response analysis) replaces it.</td></tr>
+      </tbody>
+    </table>
+    <h3>Import files</h3>
+    <ul>
+      <li><b>Excel</b> (.xlsx, .xls, .ods): a <b>Site</b> sheet (Parameter, Value, Unit, Notes, key) and a <b>Layers</b> sheet with one row per layer. Column names are matched loosely (for example “Top”, “Bottom”, “Gravel content”, “DPT N” and “Vs” are recognized), and a units row under the headers is skipped. If there is no Site sheet, only the layers are read and the current site inputs are kept.</li>
+      <li><b>CSV</b>: read as the Layers sheet.</li>
+      <li><b>JSON</b>: the format written by <b>Save inputs</b> (keys <code>inp</code>, <code>project</code>, <code>layers</code>).</li>
+    </ul>
+  </section>
+
+  <section id="method">
+    <h2>Method</h2>
+    <p>The tool implements the probabilistic liquefaction triggering models for gravelly soils of Cetin, Sahin, Zhou and Xia (2026), developed by maximum likelihood from 215 case histories (99 liquefied, 116 non-liquefied) characterized by DPT blow counts and/or V<sub>S</sub> measurements. Each submerged layer is evaluated at its evaluation depth as if it were the critical layer.</p>
+    <h3>Demand</h3>
+    <div class="eq">CSR<sub>σ′v,Mw</sub> = 0.65 · (PGA<sub>RotD50</sub>/g) · (σ<sub>v</sub>/σ′<sub>v</sub>) · r<sub>d</sub> &nbsp;&nbsp; (Eq. 4)</div>
+    <p>r<sub>d</sub> follows Cetin and Seed (2004), Eq. 12 (median values; d in m, V<sub>S,12m</sub> in m/s). Following Cetin et al. (2026, JGGE), V<sub>S,12m</sub> is capped at 230 m/s in forward analyses; the tool warns below 90 m/s.</p>
+    <div class="eq">r<sub>d</sub>(d &lt; 20 m) = [1 + A / (16.258 + 0.201·e<sup>0.341(−d + 0.0785·V<sub>S,12m</sub> + 7.586)</sup>)] / [1 + A / (16.258 + 0.201·e<sup>0.341(0.0785·V<sub>S,12m</sub> + 7.586)</sup>)], &nbsp; A = −23.013 − 2.949·a<sub>max</sub> + 0.999·M<sub>w</sub> + 0.0525·V<sub>S,12m</sub></div>
+    <div class="eq">r<sub>d</sub>(d ≥ 20 m) = r<sub>d</sub>(20 m) − 0.0046·(d − 20)</div>
+    <h3>Resistance</h3>
+    <div class="eq">DPT-N<sub>1,90</sub> = DPT-N<sub>field</sub> · (P<sub>a</sub>/σ′<sub>v</sub>)<sup>0.5</sup> · (ER/90%) &nbsp;&nbsp; (Eq. 1)</div>
+    <div class="eq">V<sub>S1</sub> = V<sub>S</sub> · (P<sub>a</sub>/σ′<sub>v</sub>)<sup>0.25</sup> &nbsp;&nbsp; (Eq. 2)</div>
+    <h3>Probability of liquefaction and CRR</h3>
+    <div class="eq">DPT: P<sub>L</sub> = Φ{ −[ −ln CSR − 1.07 ln M<sub>w</sub> + 0.34 ln(σ′<sub>v</sub>/P<sub>a</sub>) − 0.034 ln D<sub>50</sub> + 0.444 + 0.021·DPT-N<sub>1,90</sub><sup>1.176</sup> ] / 0.216 } &nbsp;&nbsp; (Eq. 10)</div>
+    <div class="eq">V<sub>S</sub>: P<sub>L</sub> = Φ{ −[ −ln CSR − 1.07 ln M<sub>w</sub> + 0.254 ln(σ′<sub>v</sub>/P<sub>a</sub>) − 0.008 ln D<sub>50</sub> − 2.13 + 0.217·V<sub>S1</sub><sup>0.486</sup> ] / 0.286 } &nbsp;&nbsp; (Eq. 11)</div>
+    <div class="eq">CRR(P<sub>L</sub>) = exp[ −θ<sub>1</sub> ln M<sub>w</sub> + θ<sub>2</sub> ln(σ′<sub>v</sub>/P<sub>a</sub>) − θ<sub>3</sub> ln D<sub>50</sub> + θ<sub>4</sub> + θ<sub>5</sub>·x<sup>θ<sub>6</sub></sup> + σ<sub>ε</sub>·Φ<sup>−1</sup>(P<sub>L</sub>) ] &nbsp;&nbsp; (Eqs. 9–11)</div>
+    <div class="eq">FS = CRR(P<sub>L</sub> = 50%) / CSR; &nbsp; CRR(50%)/CRR(P<sub>L</sub>) = exp[−σ<sub>ε</sub>·Φ<sup>−1</sup>(P<sub>L</sub>)] &nbsp;&nbsp; (Eqs. 12–13)</div>
+    <p>CSR in these equations is the unadjusted value: the effects of magnitude, effective stress and grain size are inside the equations. P<sub>a</sub> = 101.325 kPa. The tool uses the model error σ<sub>ε</sub> only; the uncertainty of the inputs is not propagated.</p>
+    <h3>Triggering curves</h3>
+    <p>The plots show CRR at P<sub>L</sub> = 5, 20, 50, 80 and 95% under the reference conditions of Fig. 5 (M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm). The case histories of Table 4 and the layers of the profile are plotted at CSR<sub>ref</sub> = CSR / (K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>), with K<sub>Mw</sub> = (M<sub>w</sub>/7.5)<sup>−1.07</sup>, K<sub>σ</sub> = (σ′<sub>v</sub>/P<sub>a</sub>)<sup>θ<sub>2</sub></sup> and K<sub>D50</sub> = (D<sub>50</sub>/4.75)<sup>−θ<sub>3</sub></sup>. Case histories without D<sub>50</sub> use K<sub>D50</sub> = 1.</p>
+    <p>The plots are redrawn in the style of Fig. 5 of the paper from the Table 4 case histories (mean values with ±1σ bars; Class A large, Class B small), with the P<sub>L</sub> curves of Eqs. (10)–(13) using σ<sub>ε</sub> = 0.216 (DPT) and 0.286 (V<sub>S</sub>). Points beyond the axes are drawn on the edge as triangles (DPT-N<sub>1,90</sub> &gt; 60 at “60+”; CSR &gt; 0.8 at 0.8). Case histories excluded from the database (Table 2) are not shown.</p>
+    <h3>Database representativeness probability</h3>
+    <p>Following Cetin et al. (2026), <em>J. Geotech. Geoenviron. Eng.</em> 152(12): 04026131 (Eqs. 21–22), the tool computes the Mahalanobis distance of the predictor variables of the critical layer from the centroid of the gravel case-history database (Table 4), using the case histories with the same resistance measurement:</p>
+    <div class="eq">d<sub>M</sub> = √[(x − μ)<sup>T</sup> Σ<sup>−1</sup> (x − μ)], &nbsp; x = (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), &nbsp; DRP = 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²)</div>
+    <p>μ and Σ are the mean and covariance of those case histories (pairwise-complete, because D<sub>50</sub> is not reported for every case). Interpretation (Table 6 of that paper): DRP &gt; 50% well represented; 5–50% check the variables that contribute most to d<sub>M</sub> (the tool names the largest deviation); 0.1–5% outlier; &lt; 0.1% poorly represented, and use of the model is discouraged. d<sub>M</sub> = 1.27, 2.09, 3.33, 4.53 and 5.07 correspond to DRP = 90, 50, 5, 0.1 and 0.01%.</p>
+  </section>
+
+  <section id="applicability">
+    <h2>Applicability</h2>
+    <ul>
+      <li>Free-field, level-ground sites (slope ≤ 3%, away from free faces) without significant soil–structure interaction.</li>
+      <li>Saturated gravelly soils with gravel content GC ≥ 20%. Layers with GC &lt; 20% are flagged and should be assessed with a sand-based procedure.</li>
+      <li>Database ranges: M<sub>w</sub> 6.0–9.2; σ′<sub>v</sub> about 26–209 kPa; DPT-N<sub>1,90</sub> 2.3–61.8; V<sub>S1</sub> 107–516 m/s; D<sub>50</sub> 0.3–36 mm. Values outside these ranges are flagged.</li>
+      <li>The high-CSR region has few gravelly case histories, where the available triggering models differ the most.</li>
+      <li>FC &gt; 30% is flagged because the fines fraction may control the response; check susceptibility.</li>
+    </ul>
+  </section>
+
+  <section id="symbols">
+    <h2>List of symbols</h2>
+    <div class="symtbl"><table class="tbl"><tbody>
+      <tr><td>CSR</td><td>Cyclic stress ratio, CSR<sub>σ′v,Mw</sub> (Eq. 4)</td><td>–</td></tr>
+      <tr><td>CRR</td><td>Cyclic resistance ratio at a given P<sub>L</sub></td><td>–</td></tr>
+      <tr><td>CSR<sub>ref</sub></td><td>CSR adjusted to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm</td><td>–</td></tr>
+      <tr><td>P<sub>L</sub></td><td>Probability of liquefaction triggering</td><td>%</td></tr>
+      <tr><td>FS</td><td>Factor of safety, CRR(P<sub>L</sub> = 50%)/CSR</td><td>–</td></tr>
+      <tr><td>DPT-N<sub>field</sub></td><td>Field DPT blow count per 30 cm</td><td>blows/30 cm</td></tr>
+      <tr><td>DPT-N<sub>1,90</sub></td><td>DPT blow count corrected to 90% energy and 1 atm</td><td>blows/30 cm</td></tr>
+      <tr><td>V<sub>S</sub>, V<sub>S1</sub></td><td>Field and overburden-corrected shear wave velocity</td><td>m/s</td></tr>
+      <tr><td>V<sub>S,12m</sub></td><td>Time-averaged shear wave velocity of the upper 12 m</td><td>m/s</td></tr>
+      <tr><td>C<sub>N</sub>, C<sub>E</sub></td><td>Overburden and energy corrections</td><td>–</td></tr>
+      <tr><td>σ<sub>v</sub>, σ′<sub>v</sub></td><td>Total and effective vertical stress at the evaluation depth</td><td>kPa</td></tr>
+      <tr><td>P<sub>a</sub></td><td>Atmospheric pressure, 101.325 kPa</td><td>kPa</td></tr>
+      <tr><td>r<sub>d</sub></td><td>Nonlinear shear mass participation factor</td><td>–</td></tr>
+      <tr><td>M<sub>w</sub></td><td>Moment magnitude</td><td>–</td></tr>
+      <tr><td>PGA<sub>RotD50</sub></td><td>Peak ground acceleration, RotD50 component</td><td>g</td></tr>
+      <tr><td>D<sub>50</sub></td><td>Median grain size</td><td>mm</td></tr>
+      <tr><td>GC, FC</td><td>Gravel content and fines content</td><td>%</td></tr>
+      <tr><td>K<sub>Mw</sub>, K<sub>σ</sub>, K<sub>D50</sub></td><td>Adjustment factors relative to the reference conditions</td><td>–</td></tr>
+      <tr><td>σ<sub>ε</sub></td><td>Model error standard deviation: 0.216 (DPT), 0.286 (V<sub>S</sub>)</td><td>–</td></tr>
+      <tr><td>DRP, d<sub>M</sub></td><td>Database representativeness and Mahalanobis distance</td><td>%, –</td></tr>
+    </tbody></table></div>
+  </section>
+
+  <section id="cite">
+    <h2>Citation</h2>
+    <p>Please cite the paper that describes the method:</p>
+    <p class="lic-cite">Cetin, K. O., Sahin, A., Zhou, Y.-G., and Xia, P. (2026). Probabilistic seismic liquefaction triggering assessment of gravelly soils. <em>Bulletin of Earthquake Engineering</em>, 24, 1259–1293. <a href="https://doi.org/10.1007/s10518-025-02348-x">https://doi.org/10.1007/s10518-025-02348-x</a></p>
+    <p>and the software:</p>
+    <p class="lic-cite">Sahin, A., and Cetin, K. O. (2026). <em>Gravel Liquefaction Triggering Tool</em> (version 1.0.0). DOI to be assigned.</p>
+    <p class="muted">All calculations run in your browser. Imported files are not sent to any server. Contact: Arda Sahin, UCLA Civil and Environmental Engineering, <a href="mailto:arda120222@g.ucla.edu">arda120222@g.ucla.edu</a>.</p>
+  </section>
+
+  <!-- DRAFT: check the authors and license text below -->
+  <section id="license" class="license-doc">
+  <h2>License</h2>
+  <p>The Gravel Liquefaction Tool is open-source software distributed under the BSD 3-Clause License:</p>
+  <p class="lic-cite">Copyright (c) 2026, the Gravel Liquefaction Tool authors: Arda Sahin and K. Onder Cetin</p>
+  <p>Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:</p>
+  <ol>
+    <li>Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.</li>
+    <li>Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.</li>
+    <li>Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.</li>
+  </ol>
+  <p class="small">THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</p>
+  <p>Bundled third-party software keeps its own license: Plotly.js (MIT) and SheetJS Community Edition (Apache-2.0).</p>
+  <h3>Use of the results</h3>
+  <p>Results come from empirical models calibrated on free-field, level-ground case histories of gravelly soils (see <a href="#applicability">Applicability</a>) and do not replace the judgment of a qualified geotechnical engineer. The developers, the authors of the paper, and their institutions are not liable for any damages arising from use of the tool. Where the tool and the published paper differ, the paper governs.</p>
+  <h3>Privacy</h3>
+  <p>Inputs and imported files are processed in your browser and are not sent to any server. This website does not use cookies or analytics.</p>
+  </section>
+</div>
+
+<footer>Gravel Liquefaction Tool · v1.0.0 · <a class="btn sm lic-btn" href="#license">License</a></footer>
+<script src="js/nav.js?v=1.0.4"></script>
+</body>
+</html>
