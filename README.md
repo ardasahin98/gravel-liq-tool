@@ -10,7 +10,6 @@ The look and layout follow the CBT Tool (cbttoolngl.vercel.app). The workflow fo
 
 - CSR from Eq. (4), with r<sub>d</sub> from Cetin and Seed (2004), Eq. 12, or a user value; optional CSR override per layer.
 - DPT-N<sub>1,90</sub> (Eq. 1) and V<sub>S1</sub> (Eq. 2) at the test depth of each layer, with σ′v not taken below Pa/4 (C<sub>N</sub> ≤ 2.0); unit weights from Eq. (3) when blank.
-- Layers that cross the water table with the test depth above it are normalized at the test depth and evaluated at the middle of their saturated part.
 - P<sub>L</sub>, CRR at any P<sub>L</sub>, CRR at the reference conditions (Mw 7.5, 1 atm, D50 4.75 mm), and FS = CRR(50%)/CSR for every submerged layer with both models (Eqs. 8–13).
 - Automatic or manual critical layer for each model (Auto skips GC < 20% and PI ≥ 15%).
 - SI or Imperial units (ft, pcf, psf, ft/s); calculations are always in SI.

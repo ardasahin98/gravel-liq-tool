@@ -130,8 +130,7 @@ function drp(key, csr, mw, svp, x, d50) {
 /* ---------- full profile analysis ---------- */
 /* inp: { mw, pga, vs12, gwt, plTarget (0–1), erDPT (%), critDPT, critVS ("auto" or layer index) }
    layers: [{ from, to, desc, gAbove, gBelow, d50, gc, fc, pi, zEval, nField, vs, csrUser }] (numbers or null)
-   zEval is the depth of the DPT/VS measurement (blank = mid-depth). A layer that crosses the water table with its
-   measurement above it is normalized at the measurement depth and evaluated at the middle of its saturated part. */
+   zEval is the depth of the DPT/VS measurement where the layer is evaluated (blank = mid-depth). */
 function analyze(inp, layersIn) {
   const out = { layers: [], warnings: [], dpt: null, vs: null };
   const L = layersIn.map((l, i) => Object.assign({ idx: i + 1 }, l)).filter(l => isNum(l.from) && isNum(l.to) && l.to > l.from);
@@ -167,14 +166,8 @@ function analyze(inp, layersIn) {
   const pl = clamp(isNum(inp.plTarget) ? inp.plTarget : 0.5, 0.001, 0.999);
   for (const l of L) {
     const r = { idx: l.idx, from: l.from, to: l.to, desc: l.desc || "", d50In: l.d50, gc: l.gc, fc: l.fc, pi: l.pi, nField: l.nField, vsField: l.vs, gA: l.gA, gB: l.gB, gAuto: l.gAuto, warn: [] };
-    r.zTest = isNum(l.zEval) ? l.zEval : (l.from + l.to) / 2;
-    if (r.zTest < l.from || r.zTest > l.to) r.warn.push({ lvl: "err", t: "Test depth is outside the layer." });
-    // layer crossing the water table, measured above it: evaluate at the middle of the saturated part
-    r.split = l.from < inp.gwt && l.to > inp.gwt && r.zTest <= inp.gwt;
-    r.z = r.split ? (inp.gwt + l.to) / 2 : r.zTest;
-    if (r.split) r.warn.push({ lvl: "info", t: `Crosses the water table: measured at ${UF.len(r.zTest)} (above it), normalized there and evaluated at ${UF.len(r.z)}, the middle of the saturated part (${UF.len(inp.gwt)} to ${UF.len(l.to)}).` });
-    const svTest = sigmaV(r.zTest), svpTest = svTest - (r.zTest > inp.gwt ? GAMMA_W * (r.zTest - inp.gwt) : 0);
-    r.svpNorm = svpTest;   // σ′v used in C_N (before the Pa/4 floor)
+    r.z = isNum(l.zEval) ? l.zEval : (l.from + l.to) / 2;
+    if (r.z < l.from || r.z > l.to) r.warn.push({ lvl: "err", t: "Test depth is outside the layer." });
     r.d50 = isNum(l.d50) && l.d50 > 0 ? l.d50 : D50_REF;
     if (!(isNum(l.d50) && l.d50 > 0)) r.warn.push({ lvl: "warn", t: `D50 not given: ${D50_REF} mm used.` });
     r.sv = sigmaV(r.z);
@@ -193,18 +186,18 @@ function analyze(inp, layersIn) {
     if (isNum(l.fc) && l.fc > 30) r.warn.push({ lvl: "warn", t: "FC > 30%: fines may control the response; check susceptibility." });
     if (isNum(l.pi) && l.pi >= PI_MAX) { r.warn.push({ lvl: "err", t: `PI ≥ ${PI_MAX}%: outside the scope of the method (plastic fines).` }); r.piOut = true; }
     else if (isNum(l.pi) && l.pi > PI_FLAG) r.warn.push({ lvl: "warn", t: `PI > ${PI_FLAG}%: the estimated response may be conservatively biased.` });
-    if (r.ok && r.svpNorm < SVP_MIN_NORM) r.warn.push({ lvl: "info", t: `σ′v at the test depth = ${UF.str(r.svpNorm)} < Pa/4: normalized with σ′v = Pa/4 (C_N = 2.0).` });
+    if (r.ok && r.svp < SVP_MIN_NORM) r.warn.push({ lvl: "info", t: `σ′v at the test depth = ${UF.str(r.svp)} < Pa/4: normalized with σ′v = Pa/4 (C_N = 2.0).` });
     // DPT model
     if (isNum(l.nField) && r.ok) {
       const m = MODELS.dpt;
-      r.cn = cnDPT(r.svpNorm);
+      r.cn = cnDPT(r.svp);
       r.n190 = l.nField * r.cn * ce;                                       // Eq. (1)
       Object.assign(r, modelBlock("dpt", m, r.n190, r.csr, inp.mw, r.svp, r.d50, pl));
       rangeWarn(r, "dpt", "n190", r.n190, "DPT-N1,90");
     }
     if (isNum(l.vs) && r.ok) {
       const m = MODELS.vs;
-      r.cnv = cnVS(r.svpNorm);
+      r.cnv = cnVS(r.svp);
       r.vs1 = l.vs * r.cnv;                                                // Eq. (2)
       Object.assign(r, modelBlock("vs", m, r.vs1, r.csr, inp.mw, r.svp, r.d50, pl));
       rangeWarn(r, "vs", "vs1", r.vs1, "VS1");

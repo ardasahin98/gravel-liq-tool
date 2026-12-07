@@ -179,7 +179,6 @@ function shortFlag(t) {
   if (t.startsWith("FC >")) return "FC > 30%";
   if (t.startsWith("σ′v at the test depth")) return "C_N = 2.0";
   if (t.startsWith("Test depth")) return "depth?";
-  if (t.startsWith("Crosses the water")) return "split at GWT";
   if (t.startsWith("PI ≥")) return "PI ≥ 15%";
   if (t.startsWith("PI >")) return "PI > 7%";
   const m = t.match(/^(\S+(?: \S+)?) = .* outside/); if (m) return m[1].replace("σ′v", "σ′v") + " range";
@@ -209,7 +208,7 @@ function renderSummary(key) {
     ["FS", fmt(b.fs, 2), "Factor of safety, CRR(PL = 50%) / CSR"],
     ["CRR<sub>ref</sub>", fmt(b.crrRef, 3), "CRR at PL = 50% under the reference conditions of Fig. 5 (Mw = 7.5, σ′v = 1 atm, D50 = 4.75 mm) = CRR / (K_Mw · K_σ · K_D50)"],
     [`σ′<sub>v</sub> (${U("str")})`, unitSys === "si" ? fmt(r.svp, 1) : dU("str", r.svp), "Vertical effective stress at the evaluation depth"],
-    [`z (${U("len")})`, dU("len", r.z) + (r.split ? "†" : ""), r.split ? `Evaluation depth: middle of the saturated part of the layer (measured at ${dU("len", r.zTest)} ${U("len")}, above the water table)` : "Evaluation depth (= test depth)"],
+    [`z (${U("len")})`, dU("len", r.z), "Test depth, where the layer is evaluated"],
   ];
   if (plTxt !== 50) kv.splice(3, 0, [`CRR<sub>PL=${plTxt}%</sub>`, fmt(b.crrPL, 3), `Cyclic resistance ratio at PL = ${plTxt}%`]);
   html += `<div class="kv">` + kv.map(([a, v, t]) => `<span class="tip" title="${esc(t)}">${a}</span><span>${v}</span>`).join("") + `</div>`;
@@ -234,8 +233,6 @@ function renderWarnings() {
   if (INP.vs12Src === "default") items.push({ lvl: "info", t: `rd uses Vs,12m = ${UF.vel(VS12_DEFAULT)} (default of the gravel database), because the layer VS values do not cover 0–12 m.` });
   if (INP.vs12 > 230) items.push({ lvl: "info", t: `rd uses Vs,12m = ${UF.vel(230)} instead of ${UF.vel(INP.vs12)} (upper bound for forward analyses, Cetin et al. 2026, JGGE).` });
   if (INP.vs12 < 90) items.push({ lvl: "warn", t: `Vs,12m = ${UF.vel(INP.vs12)} is below ${UF.vel(90)}, softer than the sites used to develop the rd model.` });
-  const split = RES.layers.filter(r => r.split && r.ok).map(r => r.idx);
-  if (split.length) items.push({ lvl: "info", t: `Layer${split.length > 1 ? "s" : ""} ${split.join(", ")} cross${split.length > 1 ? "" : "es"} the water table with the test depth above it: N1,90 and VS1 are normalized at the test depth, and σ′v, rd, CSR and Kσ are computed at the middle of the saturated part.` });
   for (const key of ["dpt", "vs"]) {
     const R = RES[key]; if (!R || !R.crit) continue; const b = R.crit[key];
     if (b.drp < 0.001) items.push({ lvl: "err", t: `${key === "dpt" ? "DPT" : "VS"}: DRP = ${pct(b.drp)} – the case is poorly represented in the database; use of the model is discouraged.` });
@@ -260,7 +257,7 @@ function renderTable() {
   h += common.concat(dCols, vCols).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
   for (const r of RES.layers) {
     const off = !r.ok;
-    const zc = r.split ? `<span class="tip" title="Measured at ${dU("len", r.zTest)} ${U("len")} (above the water table); evaluated at the middle of the saturated part">${dU("len", r.z)}†</span>` : dU("len", r.z);
+    const zc = dU("len", r.z);
     h += `<tr class="${off ? "off" : ""}"><td>${r.idx}</td><td>${dU("len", r.from)}–${dU("len", r.to)}</td><td>${zc}</td><td>${dU("str", r.sv)}</td><td>${dU("str", r.svp)}</td>`;
     if (off) { h += `<td colspan="${3 + dCols.length + vCols.length}" class="na">above the water table – not evaluated</td></tr>`; continue; }
     h += `<td>${fmt(r.rd, 3)}</td><td>${fmt(r.csr, 3)}${r.csrSrc === "user" ? "*" : ""}</td><td>${fmt(MODELS.dpt && K_Mw(MODELS.dpt, INP.mw), 3)}</td>`;
@@ -290,7 +287,7 @@ const EQUATIONS_HTML = `
 <h3>Corrected resistance, Eqs. (1) and (2)</h3>
 <div class="eq">DPT-N<sub>1,90</sub> = DPT-N<sub>field</sub> · (P<sub>a</sub> / σ′<sub>v</sub>)<sup>0.5</sup> · (ER / 90%)</div>
 <div class="eq">V<sub>S1</sub> = V<sub>S</sub> · (P<sub>a</sub> / σ′<sub>v</sub>)<sup>0.25</sup></div>
-<p>σ′<sub>v</sub> is taken at the test depth and not below P<sub>a</sub>/4 = 25.3 kPa, so C<sub>N</sub> ≤ 2.0 (the database has σ′<sub>v</sub> ≥ 27 kPa). V<sub>S1</sub> is computed in m/s, as calibrated. When a layer crosses the water table and its test depth lies above it, N<sub>1,90</sub> and V<sub>S1</sub> are normalized at the test depth, and σ<sub>v</sub>, σ′<sub>v</sub>, r<sub>d</sub>, CSR and K<sub>σ</sub> are computed at the middle of the saturated part of the layer.</p>
+<p>σ′<sub>v</sub> is taken at the test depth and not below P<sub>a</sub>/4 = 25.3 kPa, so C<sub>N</sub> ≤ 2.0 (the database has σ′<sub>v</sub> ≥ 27 kPa). V<sub>S1</sub> is computed in m/s, as calibrated. A layer whose test depth is above the water table is not evaluated.</p>
 <h3>Unit weight when not given, Eq. (3)</h3>
 <div class="eq">γ<sub>d</sub> = 18.5 + 3 · log<sub>10</sub>(D<sub>50</sub>) &nbsp; (kN/m³, D<sub>50</sub> in mm); the tool adds 2.0 kN/m³ below the water table</div>
 <h3>DPT model, Eq. (10)</h3>
@@ -423,33 +420,53 @@ function renderDepth() {
   const shapes = bounds.map(z => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: z, y1: z, line: { color: "#e2e6ec", width: 1 } }))
     .concat([{ type: "line", xref: "paper", x0: 0, x1: 1, y0: gwtU, y1: gwtU, line: { color: "#2468a8", width: 1.4, dash: "dash" } }]);
   const gwtNote = [{ xref: "paper", x: 0.98, y: gwtU, xanchor: "right", yanchor: "bottom", text: "GWT", showarrow: false, font: { size: 10, color: "#2468a8" } }];
+  // critical layer of each model: shaded band over its depth range, labelled at the left edge
+  const critD = RES.dpt && RES.dpt.crit, critV = RES.vs && RES.vs.crit;
+  const bands = [];
+  if (critD && critV && critD.idx === critV.idx) bands.push({ r: critD, txt: "★ Critical (DPT, V<sub>S</sub>)", fill: "rgba(245,197,24,0.28)", col: "#8a6d00" });
+  else {
+    if (critD) bands.push({ r: critD, txt: "★ Critical (DPT)", fill: "rgba(192,57,43,0.13)", col: "#c0392b" });
+    if (critV) bands.push({ r: critV, txt: "★ Critical (V<sub>S</sub>)", fill: "rgba(36,104,168,0.13)", col: "#2468a8" });
+  }
+  bands.forEach(b => {
+    shapes.unshift({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: zU(b.r.from), y1: zU(b.r.to), fillcolor: b.fill, line: { width: 0 }, layer: "below" });
+    gwtNote.push({ xref: "paper", x: 0.02, y: zU(b.r.from), xanchor: "left", yanchor: "top", text: `<b>${b.txt}</b>`, showarrow: false, font: { size: 10, color: b.col } });
+  });
+  const critIdx = { dpt: critD ? critD.idx : null, vs: critV ? critV.idx : null };
   const yax = ax(`Depth (${U("len")})`, { range: [zmax, 0] });
   const base = (title, xt, extra) => ({ title: { text: title, font: { size: 13 }, x: 0.02, xanchor: "left" }, font: FONT, paper_bgcolor: "#fff", plot_bgcolor: "#fff", hovermode: "closest",
     margin: { l: 52, r: 12, t: 36, b: 96 }, xaxis: ax(xt, extra), yaxis: yax, shapes, annotations: gwtNote,
     showlegend: true, legend: { orientation: "h", x: 0, xanchor: "left", y: -0.16, yanchor: "top", font: { size: 10.5 } } });
   const ser = (key, f) => { const P = L.filter(r => r[key]); return { y: P.map(r => zU(r.z)), x: P.map(r => f(r)), idx: P.map(r => r.idx) }; };
   const DCOL = "#c0392b", VCOL = "#2468a8";
-  const tr = (s, name, col, sym, axis, dash) => Object.assign({ x: s.x, y: s.y, text: s.idx.map(i => "Layer " + i), name, mode: "markers",
+  // critical-layer points: drawn again on top, larger with a gold outline (key: "dpt", "vs" or "both" for the CSR series)
+  const isCrit = (key, i) => (key === "both" ? i === critIdx.dpt || i === critIdx.vs : i === critIdx[key]);
+  const withCrit = (list) => list.concat(list.filter(t => t._key).map(t => {
+    const k = t.y.map((_, j) => j).filter(j => isCrit(t._key, t._idx[j]));
+    return Object.assign({ x: k.map(j => t.x[j]), y: k.map(j => t.y[j]), mode: "markers", showlegend: false, hoverinfo: "skip",
+      marker: { color: t.marker.color, size: 14, symbol: t.marker.symbol, line: { color: "#f5c518", width: 2.5 } } }, t.xaxis ? { xaxis: t.xaxis } : {});
+  }));
+  const tr = (s, name, col, sym, axis, dash, key) => Object.assign({ x: s.x, y: s.y, _key: key, _idx: s.idx, text: s.idx.map(i => "Layer " + i + (isCrit(key, i) ? " (critical)" : "")), name, mode: "markers",
     marker: { color: col, size: 9, symbol: sym, line: { color: "#1a1a1a", width: 0.8 } }, hovertemplate: "%{text}<br>z = %{y:.2f} " + U("len") + "<br>%{x:.3f}<extra>" + name + "</extra>" }, axis ? { xaxis: axis } : {});
   // resistance (two x axes)
   const d = ser("dpt", r => r.dpt.x), v = ser("vs", r => fromSI("vel", r.vs.x));
   const l1 = base("Corrected resistance", "DPT-N<sub>1,90</sub>", { rangemode: "tozero", color: DCOL });
   l1.xaxis2 = ax(`V<sub>S1</sub> (${U("vel")})`, { overlaying: "x", side: "top", rangemode: "tozero", color: VCOL, mirror: false, showgrid: false });
   l1.margin.t = 78; l1.title.y = 0.985; l1.title.yanchor = "top";
-  Plotly.react("dRes", [tr(d, "N<sub>1,90</sub>", DCOL, "circle"), tr(v, "V<sub>S1</sub>", VCOL, "square", "x2")], l1, CFG);
+  Plotly.react("dRes", withCrit([tr(d, "N<sub>1,90</sub>", DCOL, "circle", null, null, "dpt"), tr(v, "V<sub>S1</sub>", VCOL, "square", "x2", null, "vs")]), l1, CFG);
   // CSR and CRR
   const csr = { y: L.filter(r => r.ok).map(r => zU(r.z)), x: L.filter(r => r.ok).map(r => r.csr), idx: L.filter(r => r.ok).map(r => r.idx) };
-  Plotly.react("dCsr", [tr(csr, "CSR", "#14283f", "diamond"), tr(ser("dpt", r => r.dpt.crr50), "CRR<sub>50%</sub> DPT", DCOL, "circle", null, "dot"), tr(ser("vs", r => r.vs.crr50), "CRR<sub>50%</sub> V<sub>S</sub>", VCOL, "square", null, "dot")],
+  Plotly.react("dCsr", withCrit([tr(csr, "CSR", "#14283f", "diamond", null, null, "both"), tr(ser("dpt", r => r.dpt.crr50), "CRR<sub>50%</sub> DPT", DCOL, "circle", null, "dot", "dpt"), tr(ser("vs", r => r.vs.crr50), "CRR<sub>50%</sub> V<sub>S</sub>", VCOL, "square", null, "dot", "vs")]),
     base("CSR and CRR", "CSR, CRR", { rangemode: "tozero" }), CFG);
   // PL
   const lp = base("Probability of liquefaction", "P<sub>L</sub>", { range: [-0.04, 1.04], tickvals: [0, 0.25, 0.5, 0.75, 1], tickformat: ".0%" });
   lp.shapes = shapes.concat([{ type: "line", x0: 0.5, x1: 0.5, yref: "paper", y0: 0, y1: 1, line: { color: "#7a8494", width: 1, dash: "dot" } }]);
-  Plotly.react("dPl", [tr(ser("dpt", r => r.dpt.pli), "DPT", DCOL, "circle"), tr(ser("vs", r => r.vs.pli), "V<sub>S</sub>", VCOL, "square")], lp, CFG);
+  Plotly.react("dPl", withCrit([tr(ser("dpt", r => r.dpt.pli), "DPT", DCOL, "circle", null, null, "dpt"), tr(ser("vs", r => r.vs.pli), "V<sub>S</sub>", VCOL, "square", null, null, "vs")]), lp, CFG);
   // FS
   const fsAll = L.flatMap(r => [r.dpt && r.dpt.fs, r.vs && r.vs.fs]).filter(isNum);
   const lf = base("Factor of safety", "FS = CRR<sub>50%</sub> / CSR", { range: [0, Math.min(4, Math.max(2, ...fsAll) * 1.08)] });
   lf.shapes = shapes.concat([{ type: "line", x0: 1, x1: 1, yref: "paper", y0: 0, y1: 1, line: { color: "#7a8494", width: 1, dash: "dot" } }]);
-  Plotly.react("dFs", [tr(ser("dpt", r => r.dpt.fs), "DPT", DCOL, "circle"), tr(ser("vs", r => r.vs.fs), "V<sub>S</sub>", VCOL, "square")], lf, CFG);
+  Plotly.react("dFs", withCrit([tr(ser("dpt", r => r.dpt.fs), "DPT", DCOL, "circle", null, null, "dpt"), tr(ser("vs", r => r.vs.fs), "V<sub>S</sub>", VCOL, "square", null, null, "vs")]), lf, CFG);
 }
 let activeTab = "curves";
 function renderPlots() { if (activeTab === "curves") renderCurves(); else if (activeTab === "depth") renderDepth(); }

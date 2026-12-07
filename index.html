@@ -129,7 +129,7 @@
         <th title="Gravel content (> 4.75 mm). The database has GC ≥ 20%.">GC<br><span class="u">(%)</span></th>
         <th title="Fines content (< 0.075 mm)">FC<br><span class="u">(%)</span></th>
         <th title="Plasticity index of the fines. Blank or 0: nonplastic (NP). PI ≥ 15%: outside the scope of the method. 7% < PI < 15%: the estimated response may be conservatively biased.">PI<br><span class="u">(%)</span></th>
-        <th title="Depth of the DPT/VS measurement that represents the layer. Blank: mid-depth. σv, σ′v, CN, rd, CSR and Kσ are computed here. If the layer crosses the water table and this depth is above it, N1,90 and VS1 are normalized here and the layer is evaluated at the middle of its saturated part.">Test depth<br><span class="u">(<span data-u="len">m</span>)</span></th>
+        <th title="Depth of the DPT/VS measurement that represents the layer. Blank: mid-depth. σv, σ′v, CN, rd, CSR and Kσ are computed here; the layer is evaluated only if this depth is below the water table.">Test depth<br><span class="u">(<span data-u="len">m</span>)</span></th>
         <th title="Field DPT blow count per 30 cm of penetration (sum of three 10 cm intervals)">DPT-N<sub>field</sub><br><span class="u">(blows/30 cm)</span></th>
         <th title="Field shear wave velocity at the test depth">V<sub>S</sub><br><span class="u">(<span data-u="vel">m/s</span>)</span></th>
         <th title="Optional CSR from a site response analysis; replaces Eq. (4)">CSR<br><span class="u">override</span></th>
@@ -138,7 +138,7 @@
       </tr></thead>
       <tbody id="pBody"></tbody>
     </table></div>
-    <div class="muted small" style="margin-top:6px">Enter DPT-N<sub>field</sub>, V<sub>S</sub>, or both. Only submerged layers are evaluated; a layer that crosses the water table with its test depth above it is evaluated at the middle of its saturated part (marked †). Grey values are defaults that will be used when a cell is blank.</div>
+    <div class="muted small" style="margin-top:6px">Enter DPT-N<sub>field</sub>, V<sub>S</sub>, or both. Only layers whose test depth is below the water table are evaluated. Grey values are defaults that will be used when a cell is blank.</div>
   </div>
 </section>
 
@@ -201,7 +201,7 @@
 
       <div class="tabpane" id="tab-table">
         <div class="tblwrap"><table class="tbl rtbl" id="rTable"></table></div>
-        <p class="muted small">Every submerged layer is evaluated as if it were the critical layer. ★ marks the critical layer of each model. K factors are relative to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm, so that CRR<sub>50%</sub> = CRR<sub>ref</sub>·K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>. † Layer crossing the water table with its test depth above it: evaluated at the middle of the saturated part. DRP: database representativeness probability, 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²) of (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), as in Cetin et al. (2026, JGGE); above 50% well represented, below 5% outlier, below 0.1% use discouraged.</p>
+        <p class="muted small">Every submerged layer is evaluated as if it were the critical layer. ★ marks the critical layer of each model. K factors are relative to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm, so that CRR<sub>50%</sub> = CRR<sub>ref</sub>·K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>. DRP: database representativeness probability, 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²) of (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), as in Cetin et al. (2026, JGGE); above 50% well represented, below 5% outlier, below 0.1% use discouraged.</p>
       </div>
 
       <div class="tabpane" id="tab-eqs">
