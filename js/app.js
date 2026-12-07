@@ -429,8 +429,9 @@ function renderDepth() {
     if (critV) bands.push({ r: critV, txt: "★ Critical (V<sub>S</sub>)", fill: "rgba(36,104,168,0.13)", col: "#2468a8" });
   }
   bands.forEach(b => {
-    shapes.unshift({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: zU(b.r.from), y1: zU(b.r.to), fillcolor: b.fill, line: { width: 0 }, layer: "below" });
-    gwtNote.push({ xref: "paper", x: 0.02, y: zU(b.r.from), xanchor: "left", yanchor: "top", text: `<b>${b.txt}</b>`, showarrow: false, font: { size: 10, color: b.col } });
+    const top = Math.max(b.r.from, INP.gwt);   // the critical layer is the submerged part only: band starts at the GWT
+    shapes.unshift({ type: "rect", xref: "paper", x0: 0, x1: 1, y0: zU(top), y1: zU(b.r.to), fillcolor: b.fill, line: { width: 0 }, layer: "below" });
+    gwtNote.push({ xref: "paper", x: 0.02, y: zU(top), xanchor: "left", yanchor: "top", text: `<b>${b.txt}</b>`, showarrow: false, font: { size: 10, color: b.col } });
   });
   const critIdx = { dpt: critD ? critD.idx : null, vs: critV ? critV.idx : null };
   const yax = ax(`Depth (${U("len")})`, { range: [zmax, 0] });
