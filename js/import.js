@@ -14,6 +14,7 @@ const LAYER_ALIASES = {
   d50: ["d50", "d50mm"],
   gc: ["gc", "gravelcontent", "gravel"],
   fc: ["fc", "finescontent", "fines"],
+  pi: ["pi", "plasticityindex", "pipct"],
   zEval: ["evaldepth", "evaluationdepth", "zeval", "depth", "testdepth"],
   nField: ["dptnfield", "nfield", "dptn", "dpt", "dptblowcount", "n120"],
   vs: ["vs", "vsfield", "shearwavevelocity", "vsms"],
@@ -25,6 +26,7 @@ const SITE_ALIASES = {
   mw: ["mw", "magnitude", "momentmagnitude"], pga: ["pgarotd50", "pga", "pgag", "amax"],
   gwt: ["gwtdepth", "gwt", "watertable", "groundwatertable", "depthtogwt"],
   vs12: ["vs12m", "vs12"],
+  units: ["units", "unitsystem"],
   pl: ["plforcrr", "pl", "probability"], er: ["dptenergyratioer", "dptenergyratio", "er", "energyratio"],
 };
 const norm = (s) => String(s ?? "").toLowerCase().replace(/\(.*?\)/g, "").replace(/[^a-z0-9γ]/g, "");
@@ -44,7 +46,7 @@ function toDate(v) {
 function stateFromJSON(obj) {
   if (!obj || typeof obj !== "object") throw new Error("the file is not a JSON object");
   if (!Array.isArray(obj.layers)) throw new Error('no "layers" list found');
-  const s = { inp: obj.inp || {}, project: obj.project || {}, layers: obj.layers };
+  const s = { inp: obj.inp || {}, project: obj.project || {}, layers: obj.layers, units: obj.units };
   s.layers = s.layers.map(l => { const o = {}; for (const [k, v] of Object.entries(l || {})) { const key = LAYER_KEYS.includes(k) ? k : aliasLookup(LAYER_ALIASES, k); if (key) o[key] = v; } return o; });
   return s;
 }
@@ -83,6 +85,7 @@ function stateFromWorkbook(wb) {
       const v = r[vCol];
       if (["project", "site", "by", "notes"].includes(key)) project[key] = v ?? "";
       else if (key === "date") project.date = toDate(v);
+      else if (key === "units") inp.units = /imp|ft|us/i.test(String(v)) ? "imp" : "si";
       else inp[key] = toNum(v);
     }
   }
@@ -101,9 +104,20 @@ async function importFile(file) {
   } else throw new Error("use a .json, .xlsx or .csv file");
   // keep current site inputs that the file does not give
   const cur = currentState();
-  const merged = { inp: Object.assign({}, cur.inp, dropNulls(s.inp)), project: Object.assign({}, cur.project, s.project), layers: s.layers };
+  // Excel/CSV: values in SI unless the Site sheet says Imperial (units row); JSON files always hold SI values
+  // the display keeps the current units, except for a JSON file saved with a unit choice
+  const units = s.units || cur.units;
+  if (s.inp && s.inp.units) { if (s.inp.units === "imp") toSIFromImperial(s); delete s.inp.units; }
+  const merged = { units, inp: Object.assign({}, cur.inp, dropNulls(s.inp)), project: Object.assign({}, cur.project, s.project), layers: s.layers };
   loadState(merged);
   importNote(`Imported ${s.layers.length} layer${s.layers.length > 1 ? "s" : ""} from ${name}.`, false);
+}
+/* an Excel sheet declared Imperial: convert its values to SI (loadState takes SI) */
+function toSIFromImperial(s) {
+  const f = { len: 0.3048, gam: 0.157087, vel: 0.3048 };
+  for (const l of s.layers) for (const [k, q] of Object.entries(LAYER_Q)) if (isNum(l[k])) l[k] = +(l[k] * f[q]).toFixed(4);
+  if (isNum(s.inp.gwt)) s.inp.gwt = +(s.inp.gwt * f.len).toFixed(4);
+  if (isNum(s.inp.vs12)) s.inp.vs12 = +(s.inp.vs12 * f.vel).toFixed(4);
 }
 function dropNulls(o) { const r = {}; for (const [k, v] of Object.entries(o || {})) if (v !== null && v !== undefined && v !== "") r[k] = v; return r; }
 function importNote(t, err) {

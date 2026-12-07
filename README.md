@@ -9,10 +9,12 @@ The look and layout follow the CBT Tool (cbttoolngl.vercel.app). The workflow fo
 ## What it does
 
 - CSR from Eq. (4), with r<sub>d</sub> from Cetin and Seed (2004), Eq. 12, or a user value; optional CSR override per layer.
-- DPT-N<sub>1,90</sub> (Eq. 1) and V<sub>S1</sub> (Eq. 2); unit weights from Eq. (3) when blank.
-- P<sub>L</sub>, CRR at any P<sub>L</sub>, and FS = CRR(50%)/CSR for every submerged layer with both models (Eqs. 8–13).
-- Automatic or manual critical layer for each model (Auto skips GC < 20%).
-- Applicability checks (GC, FC, database ranges, C<sub>N</sub>) and the database representativeness probability (DRP) of Cetin et al. (2026, JGGE): Mahalanobis distance of (ln N1,90 or ln VS1, ln D50, ln CSR, ln σ′v, ln Mw) from the gravel database, χ² with 5 degrees of freedom.
+- DPT-N<sub>1,90</sub> (Eq. 1) and V<sub>S1</sub> (Eq. 2) at the test depth of each layer, with σ′v not taken below Pa/4 (C<sub>N</sub> ≤ 2.0); unit weights from Eq. (3) when blank.
+- Layers that cross the water table with the test depth above it are normalized at the test depth and evaluated at the middle of their saturated part.
+- P<sub>L</sub>, CRR at any P<sub>L</sub>, CRR at the reference conditions (Mw 7.5, 1 atm, D50 4.75 mm), and FS = CRR(50%)/CSR for every submerged layer with both models (Eqs. 8–13).
+- Automatic or manual critical layer for each model (Auto skips GC < 20% and PI ≥ 15%).
+- SI or Imperial units (ft, pcf, psf, ft/s); calculations are always in SI.
+- Applicability checks (GC, FC, PI, database ranges) and the database representativeness probability (DRP) of Cetin et al. (2026, JGGE): Mahalanobis distance of (ln N1,90 or ln VS1, ln D50, ln CSR, ln σ′v, ln Mw) from the gravel database, χ² with 5 degrees of freedom.
 - Plots: triggering curves redrawn after Fig. 5 (Table 4 case histories with ±1σ bars, P<sub>L</sub> curves from Eqs. 10–13) with the profile layers on top; depth profiles of resistance, CSR/CRR, P<sub>L</sub> and FS.
 - Import: JSON (saved by the tool or `templates/Gravel_Liquefaction_Template.json`), Excel (`templates/Gravel_Liquefaction_Template.xlsx`, sheets *Site* and *Layers*), or CSV (layers only).
 - Export: results CSV (zip with inputs and disclaimer), Word report (.docx, landscape A4), print/PDF, and saved inputs (JSON).

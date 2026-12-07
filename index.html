@@ -6,8 +6,8 @@
 <title>Gravel Liquefaction Tool – Probabilistic DPT- and VS-based triggering assessment</title>
 <meta name="description" content="Estimate the probability of liquefaction triggering in gravelly soils from Dynamic Penetration Test (DPT) blow counts or shear wave velocity (VS), following Cetin, Sahin, Zhou and Xia (2026).">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314283f'/%3E%3Ccircle cx='10' cy='20' r='5' fill='%23c9a227'/%3E%3Ccircle cx='21' cy='13' r='6' fill='%23e7f0f9'/%3E%3Ccircle cx='22' cy='24' r='3' fill='%23c9a227'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.0.4">
-<link rel="stylesheet" href="css/gravel.css?v=1.0.4">
+<link rel="stylesheet" href="css/style.css?v=1.1.0">
+<link rel="stylesheet" href="css/gravel.css?v=1.1.0">
 <script src="vendor/plotly.min.js"></script>
 </head>
 <body>
@@ -43,10 +43,11 @@
   <div class="card">
     <h2><span class="n">1</span>Earthquake and site</h2>
     <div class="fgrid">
+      <label title="Unit system of the inputs and results. Calculations are always made in SI, so both give the same results. D50 is always in mm; the triggering-curve plots stay in SI, as in Fig. 5 of the paper.">Units <select id="iUnits"><option value="si">SI</option><option value="imp">Imperial</option></select></label>
       <label title="Moment magnitude of the scenario earthquake">M<sub>w</sub> <input type="number" id="iMw" step="0.1" min="4" max="9.5" value="7.5"></label>
       <label title="Peak ground acceleration at the ground surface, RotD50 component">PGA<sub>RotD50</sub> (g) <input type="number" id="iPga" step="0.01" min="0" value="0.30"></label>
-      <label title="Depth from the ground surface to the groundwater table">GWT depth (m) <input type="number" id="iGwt" step="0.1" min="0" value="1.5"></label>
-      <label title="Time-averaged shear wave velocity of the upper 12 m (12 m divided by the travel time through 0–12 m), used in rd. Blank: computed from the layer VS values when they cover 0–12 m, otherwise 160 m/s. Values above 230 m/s are capped at 230 m/s (Cetin et al. 2026, JGGE).">V<sub>S,12m</sub> (m/s)
+      <label title="Depth from the ground surface to the groundwater table">GWT depth (<span data-u="len">m</span>) <input type="number" id="iGwt" step="0.1" min="0" value="1.5"></label>
+      <label title="Time-averaged shear wave velocity of the upper 12 m (12 m divided by the travel time through 0–12 m), used in rd. Blank: computed from the layer VS values when they cover 0–12 m, otherwise 160 m/s. Values above 230 m/s are capped at 230 m/s (Cetin et al. 2026, JGGE).">V<sub>S,12m</sub> (<span data-u="vel">m/s</span>)
         <input type="number" id="iVs12" step="1" min="50" placeholder="from profile"></label>
       <label title="Probability of liquefaction used for the reported CRR. Use 50% for an unbiased factor of safety.">P<sub>L</sub> for CRR (%) <input type="number" id="iPl" step="1" min="1" max="99" value="50"></label>
     </div>
@@ -60,7 +61,7 @@
       <label>Critical layer, DPT model <select id="iCritDPT"><option value="auto">Auto (highest PL)</option></select></label>
       <label>Critical layer, V<sub>S</sub> model <select id="iCritVS"><option value="auto">Auto (highest PL)</option></select></label>
     </div>
-    <div class="muted" style="margin-top:6px">DPT: 120 kg hammer, 100 cm drop, 74 mm cone; N<sub>field</sub> = blows per 30 cm. Auto skips layers with GC &lt; 20%.</div>
+    <div class="muted" style="margin-top:6px">DPT: 120 kg hammer, 100 cm drop, 74 mm cone; N<sub>field</sub> = blows per 30 cm. Auto skips layers with GC &lt; 20% or PI ≥ 15%.</div>
   </div>
 
   <div class="card">
@@ -119,24 +120,25 @@
     <div class="tblwrap ptbl-wrap"><table class="tbl ptbl" id="pTable">
       <thead><tr>
         <th title="Layer number">#</th>
-        <th title="Depth to the top of the layer">From<br><span class="u">(m)</span></th>
-        <th title="Depth to the bottom of the layer">To<br><span class="u">(m)</span></th>
+        <th title="Depth to the top of the layer">From<br><span class="u">(<span data-u="len">m</span>)</span></th>
+        <th title="Depth to the bottom of the layer">To<br><span class="u">(<span data-u="len">m</span>)</span></th>
         <th class="l" title="Soil description (optional)">Description</th>
-        <th title="Total unit weight above the water table. Blank: Eq. (3), γd = 18.5 + 3·log10(D50)">γ above<br><span class="u">(kN/m³)</span></th>
-        <th title="Total unit weight below the water table. Blank: Eq. (3) + 2.0 kN/m³">γ below<br><span class="u">(kN/m³)</span></th>
+        <th title="Total unit weight above the water table. Blank: Eq. (3), γd = 18.5 + 3·log10(D50)">γ above<br><span class="u">(<span data-u="gam">kN/m³</span>)</span></th>
+        <th title="Total unit weight below the water table. Blank: Eq. (3) + 2.0 kN/m³">γ below<br><span class="u">(<span data-u="gam">kN/m³</span>)</span></th>
         <th title="Median grain size">D<sub>50</sub><br><span class="u">(mm)</span></th>
         <th title="Gravel content (> 4.75 mm). The database has GC ≥ 20%.">GC<br><span class="u">(%)</span></th>
         <th title="Fines content (< 0.075 mm)">FC<br><span class="u">(%)</span></th>
-        <th title="Depth at which the layer is evaluated. Blank: mid-depth.">Eval. depth<br><span class="u">(m)</span></th>
+        <th title="Plasticity index of the fines. Blank or 0: nonplastic (NP). PI ≥ 15%: outside the scope of the method. 7% < PI < 15%: the estimated response may be conservatively biased.">PI<br><span class="u">(%)</span></th>
+        <th title="Depth of the DPT/VS measurement that represents the layer. Blank: mid-depth. σv, σ′v, CN, rd, CSR and Kσ are computed here. If the layer crosses the water table and this depth is above it, N1,90 and VS1 are normalized here and the layer is evaluated at the middle of its saturated part.">Test depth<br><span class="u">(<span data-u="len">m</span>)</span></th>
         <th title="Field DPT blow count per 30 cm of penetration (sum of three 10 cm intervals)">DPT-N<sub>field</sub><br><span class="u">(blows/30 cm)</span></th>
-        <th title="Field shear wave velocity at the evaluation depth">V<sub>S</sub><br><span class="u">(m/s)</span></th>
+        <th title="Field shear wave velocity at the test depth">V<sub>S</sub><br><span class="u">(<span data-u="vel">m/s</span>)</span></th>
         <th title="Optional CSR from a site response analysis; replaces Eq. (4)">CSR<br><span class="u">override</span></th>
         <th class="l" title="Applicability checks">Checks</th>
         <th></th>
       </tr></thead>
       <tbody id="pBody"></tbody>
     </table></div>
-    <div class="muted small" style="margin-top:6px">Enter DPT-N<sub>field</sub>, V<sub>S</sub>, or both. Only submerged layers are evaluated. Grey values are defaults that will be used when a cell is blank.</div>
+    <div class="muted small" style="margin-top:6px">Enter DPT-N<sub>field</sub>, V<sub>S</sub>, or both. Only submerged layers are evaluated; a layer that crosses the water table with its test depth above it is evaluated at the middle of its saturated part (marked †). Grey values are defaults that will be used when a cell is blank.</div>
   </div>
 </section>
 
@@ -179,7 +181,7 @@
           <label title="Case histories of Table 4 (mean values)"><input type="checkbox" id="showCases" checked> Case histories (Table 4)</label>
           <label title="±1 standard deviation of the case-history values"><input type="checkbox" id="showBars" checked> ±1σ bars</label>
           <label title="Probability curves of Eqs. 10–13"><input type="checkbox" id="showContours" checked> P<sub>L</sub> curves</label>
-          <span class="muted">Reference conditions: M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm. Diamonds: this profile; yellow: critical layer. Large symbols: Class A.</span>
+          <span class="muted">Reference conditions: M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm; V<sub>S1</sub> in m/s for both unit systems. Diamonds: this profile; yellow: critical layer. Large symbols: Class A.</span>
         </div>
         <div class="grid2 curves">
           <div class="plot" id="cDPT"></div>
@@ -199,7 +201,7 @@
 
       <div class="tabpane" id="tab-table">
         <div class="tblwrap"><table class="tbl rtbl" id="rTable"></table></div>
-        <p class="muted small">Every submerged layer is evaluated as if it were the critical layer. ★ marks the critical layer of each model. K factors are relative to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm, so that CRR = CRR<sub>ref</sub>·K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>. DRP: database representativeness probability, 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²) of (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), as in Cetin et al. (2026, JGGE); above 50% well represented, below 5% outlier, below 0.1% use discouraged.</p>
+        <p class="muted small">Every submerged layer is evaluated as if it were the critical layer. ★ marks the critical layer of each model. K factors are relative to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm, so that CRR<sub>50%</sub> = CRR<sub>ref</sub>·K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>. † Layer crossing the water table with its test depth above it: evaluated at the middle of the saturated part. DRP: database representativeness probability, 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²) of (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>), as in Cetin et al. (2026, JGGE); above 50% well represented, below 5% outlier, below 0.1% use discouraged.</p>
       </div>
 
       <div class="tabpane" id="tab-eqs">
@@ -209,15 +211,15 @@
   </div>
 </main>
 
-<footer>Gravel Liquefaction Tool · v1.0.0 · The top boxes can be stretched from their bottom-right corner · <a href="#" id="resetSizes">Reset box sizes</a> · <a class="btn sm lic-btn" href="about.html#license" target="_blank" rel="noopener">License</a></footer>
+<footer>Gravel Liquefaction Tool · v1.1.0 · The top boxes can be stretched from their bottom-right corner · <a href="#" id="resetSizes">Reset box sizes</a> · <a class="btn sm lic-btn" href="about.html#license" target="_blank" rel="noopener">License</a></footer>
 
-<script src="js/data.js?v=1.0.4"></script>
-<script src="js/model.js?v=1.0.4"></script>
-<script src="js/app.js?v=1.0.4"></script>
+<script src="js/data.js?v=1.1.0"></script>
+<script src="js/model.js?v=1.1.0"></script>
+<script src="js/app.js?v=1.1.0"></script>
 <script src="vendor/xlsx.mini.min.js"></script>
-<script src="js/import.js?v=1.0.4"></script>
-<script src="js/export.js?v=1.0.4"></script>
-<script src="js/resize.js?v=1.0.4"></script>
-<script src="js/nav.js?v=1.0.4"></script>
+<script src="js/import.js?v=1.1.0"></script>
+<script src="js/export.js?v=1.1.0"></script>
+<script src="js/resize.js?v=1.1.0"></script>
+<script src="js/nav.js?v=1.1.0"></script>
 </body>
 </html>

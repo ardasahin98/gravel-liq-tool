@@ -7,7 +7,7 @@
    renderCurves and renderDepth from app.js and model.js. */
 "use strict";
 
-const TOOL_VERSION = "1.0.0";
+const TOOL_VERSION = "1.1.0";
 const PAPER_CITE = "Cetin, K. O., Sahin, A., Zhou, Y.-G., and Xia, P. (2026). Probabilistic seismic liquefaction triggering assessment of gravelly soils. Bulletin of Earthquake Engineering, 24, 1259–1293. https://doi.org/10.1007/s10518-025-02348-x";
 
 /* ------------------------------------------------------------------ */
@@ -92,19 +92,23 @@ async function makeZip(files, mime = "application/zip") {
 /* ------------------------------------------------------------------ */
 const csvCell = (v) => { const s = v === null || v === undefined ? "" : String(v); return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 const n = (v, d) => (isNum(v) ? v.toFixed(d) : "");
+/* unit tags for the CSV headers */
+const CSV_U = { len: { si: "m", imp: "ft" }, gam: { si: "kNm3", imp: "pcf" }, vel: { si: "mps", imp: "fps" }, str: { si: "kPa", imp: "psf" } };
+const cu = (q) => CSV_U[q][unitSys];
+const nu = (q, v, d) => (isNum(v) ? fromSI(q, v).toFixed(d) : "");
 function resultsCSV() {
   const pl = Math.round(INP.plTarget * 100);
-  const head = ["layer", "from_m", "to_m", "description", "z_eval_m", "gamma_above_kNm3", "gamma_below_kNm3", "D50_mm", "GC_pct", "FC_pct",
-    "sigma_v_kPa", "u_kPa", "sigma_v_eff_kPa", "rd", "CSR", "CSR_source", "K_Mw",
-    "DPT_N_field", "DPT_CN", "DPT_N1_90", "DPT_K_sigma", "DPT_K_D50", "DPT_CRR_PL50", ...(pl !== 50 ? [`DPT_CRR_PL${pl}`] : []), "DPT_FS", "DPT_PL", "DPT_DRP", "DPT_critical",
-    "VS_field_mps", "VS_CN", "VS1_mps", "VS_K_sigma", "VS_K_D50", "VS_CRR_PL50", ...(pl !== 50 ? [`VS_CRR_PL${pl}`] : []), "VS_FS", "VS_PL", "VS_DRP", "VS_critical", "checks"];
+  const head = ["layer", `from_${cu("len")}`, `to_${cu("len")}`, "description", `z_test_${cu("len")}`, `z_eval_${cu("len")}`, `gamma_above_${cu("gam")}`, `gamma_below_${cu("gam")}`, "D50_mm", "GC_pct", "FC_pct", "PI_pct",
+    `sigma_v_${cu("str")}`, `u_${cu("str")}`, `sigma_v_eff_${cu("str")}`, "rd", "CSR", "CSR_source", "K_Mw",
+    "DPT_N_field", "DPT_CN", "DPT_N1_90", "DPT_K_sigma", "DPT_K_D50", "DPT_CRR_PL50", ...(pl !== 50 ? [`DPT_CRR_PL${pl}`] : []), "DPT_CRR_ref", "DPT_FS", "DPT_PL", "DPT_DRP", "DPT_critical",
+    `VS_field_${cu("vel")}`, "VS_CN", `VS1_${cu("vel")}`, "VS_K_sigma", "VS_K_D50", "VS_CRR_PL50", ...(pl !== 50 ? [`VS_CRR_PL${pl}`] : []), "VS_CRR_ref", "VS_FS", "VS_PL", "VS_DRP", "VS_critical", "checks"];
   const critD = RES.dpt && RES.dpt.crit ? RES.dpt.crit.idx : null, critV = RES.vs && RES.vs.crit ? RES.vs.crit.idx : null;
   const rows = RES.layers.map(r => {
     const b = (k) => r[k] || {};
-    return [r.idx, n(r.from, 2), n(r.to, 2), r.desc, n(r.z, 2), n(r.gA, 2), n(r.gB, 2), n(r.d50, 2), n(r.gc, 1), n(r.fc, 1),
-      n(r.sv, 2), n(r.u, 2), n(r.svp, 2), r.ok ? n(r.rd, 4) : "", r.ok ? n(r.csr, 4) : "", r.ok ? r.csrSrc : "", r.ok ? n(K_Mw(MODELS.dpt, INP.mw), 4) : "",
-      n(r.nField, 1), n(r.cn, 4), n(b("dpt").x, 2), n(b("dpt").kS, 4), n(b("dpt").kD, 4), n(b("dpt").crr50, 4), ...(pl !== 50 ? [n(b("dpt").crrPL, 4)] : []), n(b("dpt").fs, 3), n(b("dpt").pli, 4), n(b("dpt").drp, 4), r.idx === critD ? "yes" : "",
-      n(r.vsField, 1), n(r.cnv, 4), n(b("vs").x, 1), n(b("vs").kS, 4), n(b("vs").kD, 4), n(b("vs").crr50, 4), ...(pl !== 50 ? [n(b("vs").crrPL, 4)] : []), n(b("vs").fs, 3), n(b("vs").pli, 4), n(b("vs").drp, 4), r.idx === critV ? "yes" : "",
+    return [r.idx, nu("len", r.from, 3), nu("len", r.to, 3), r.desc, nu("len", r.zTest, 3), nu("len", r.z, 3), nu("gam", r.gA, 2), nu("gam", r.gB, 2), n(r.d50, 2), n(r.gc, 1), n(r.fc, 1), n(r.pi, 1),
+      nu("str", r.sv, 2), nu("str", r.u, 2), nu("str", r.svp, 2), r.ok ? n(r.rd, 4) : "", r.ok ? n(r.csr, 4) : "", r.ok ? r.csrSrc : "", r.ok ? n(K_Mw(MODELS.dpt, INP.mw), 4) : "",
+      n(r.nField, 1), n(r.cn, 4), n(b("dpt").x, 2), n(b("dpt").kS, 4), n(b("dpt").kD, 4), n(b("dpt").crr50, 4), ...(pl !== 50 ? [n(b("dpt").crrPL, 4)] : []), n(b("dpt").crrRef, 4), n(b("dpt").fs, 3), n(b("dpt").pli, 4), n(b("dpt").drp, 4), r.idx === critD ? "yes" : "",
+      nu("vel", r.vsField, 1), n(r.cnv, 4), nu("vel", b("vs").x, 1), n(b("vs").kS, 4), n(b("vs").kD, 4), n(b("vs").crr50, 4), ...(pl !== 50 ? [n(b("vs").crrPL, 4)] : []), n(b("vs").crrRef, 4), n(b("vs").fs, 3), n(b("vs").pli, 4), n(b("vs").drp, 4), r.idx === critV ? "yes" : "",
       r.warn.map(w => w.t).join(" | ")];
   });
   const s = currentState();
@@ -112,8 +116,9 @@ function resultsCSV() {
     `# Gravel Liquefaction Tool v${TOOL_VERSION} – results by layer (${new Date().toISOString()})`,
     `# Method: ${PAPER_CITE}`,
     `# Project: ${s.project.project || ""}; Site/boring: ${s.project.site || ""}; Prepared by: ${s.project.by || ""}; Date: ${s.project.date || ""}`,
-    `# Mw = ${INP.mw}; PGA_RotD50 = ${INP.pga} g; GWT = ${INP.gwt} m; Vs12m = ${INP.vs12} m/s (${INP.vs12Src}; ${vs12Used(INP.vs12)} m/s used in rd); rd = Cetin and Seed (2004) Eq. 12; PL for CRR = ${pl}%; DPT ER = ${INP.erDPT ?? 90}% (CE = ${n((INP.erDPT ?? 90) / 90, 3)}); Pa = ${PA} kPa`,
-    `# PL = probability of liquefaction (0-1). FS = CRR(PL=50%)/CSR. DRP = database representativeness probability (0-1; method of Cetin et al. 2026, JGGE). K factors relative to Mw 7.5, 1 atm, D50 4.75 mm.`,
+    `# Units: ${unitSys === "si" ? "SI" : "Imperial"} (calculations in SI). Mw = ${INP.mw}; PGA_RotD50 = ${INP.pga} g; GWT = ${UF.len(INP.gwt)}; Vs12m = ${UF.vel(INP.vs12)} (${INP.vs12Src}; ${UF.vel(vs12Used(INP.vs12))} used in rd); rd = Cetin and Seed (2004) Eq. 12; PL for CRR = ${pl}%; DPT ER = ${INP.erDPT ?? 90}% (CE = ${n((INP.erDPT ?? 90) / 90, 3)}); Pa = ${PA} kPa`,
+    `# PL = probability of liquefaction (0-1). FS = CRR(PL=50%)/CSR. CRR_ref = CRR(PL=50%)/(K_Mw*K_sigma*K_D50), at Mw 7.5, 1 atm, D50 4.75 mm. DRP = database representativeness probability (0-1; method of Cetin et al. 2026, JGGE).`,
+    `# z_test = depth of the DPT/VS measurement (normalization of N1,90 and VS1, with sigma'v >= Pa/4); z_eval = depth of sigma_v, rd, CSR and K_sigma (middle of the saturated part when a layer crosses the water table with z_test above it).`,
   ];
   return meta.join("\r\n") + "\r\n" + [head, ...rows].map(r => r.map(csvCell).join(",")).join("\r\n") + "\r\n";
 }
@@ -235,45 +240,46 @@ async function buildDocx() {
 
   // 1. summary
   b += H1("1. Summary of results");
-  const sumRows = [["Model", "Critical layer", "Depth (m)", "z (m)", "σ′_{v} (kPa)", "CSR", "Resistance", "CRR_{PL=50%}", "FS", "P_{L}", "Outcome (P_{L} > 50%)", "DRP"]];
+  const uL = U("len"), uG = U("gam"), uV = U("vel"), uS = U("str");
+  const sumRows = [["Model", "Critical layer", `Depth (${uL})`, `z (${uL})`, `σ′_{v} (${uS})`, "CSR", "Resistance", "CRR_{PL=50%}", "CRR_{ref}", "FS", "P_{L}", "Outcome (P_{L} > 50%)", "DRP"]];
   for (const key of ["dpt", "vs"]) {
     const R = RES[key], name = key === "dpt" ? "DPT (Eq. 10)" : "V_{S} (Eq. 11)";
-    if (!R) { sumRows.push([name, { t: `No ${key === "dpt" ? "DPT" : "V_{S}"} data`, span: 11 }]); continue; }
-    if (!R.crit) { sumRows.push([name, { t: "No submerged layer with GC ≥ 20% to evaluate", span: 11 }]); continue; }
+    if (!R) { sumRows.push([name, { t: `No ${key === "dpt" ? "DPT" : "V_{S}"} data`, span: 12 }]); continue; }
+    if (!R.crit) { sumRows.push([name, { t: "No submerged layer with GC ≥ 20% and PI < 15% to evaluate", span: 12 }]); continue; }
     const r = R.crit, m = r[key];
-    sumRows.push([name, `${r.idx}${R.auto ? " (auto)" : " (selected)"}`, `${fmt(r.from, 2)}–${fmt(r.to, 2)}`, fmt(r.z, 2), fmt(r.svp, 1), fmt(r.csr, 3),
-      key === "dpt" ? `N_{1,90} = ${fmt(m.x, 1)}` : `V_{S1} = ${fmt(m.x, 0)} m/s`, fmt(m.crr50, 3), fmt(m.fs, 2), pct(m.pli),
+    sumRows.push([name, `${r.idx}${R.auto ? " (auto)" : " (selected)"}`, `${dU("len", r.from)}–${dU("len", r.to)}`, dU("len", r.z) + (r.split ? "†" : ""), dU("str", r.svp), fmt(r.csr, 3),
+      key === "dpt" ? `N_{1,90} = ${fmt(m.x, 1)}` : `V_{S1} = ${dU("vel", m.x)} ${uV}`, fmt(m.crr50, 3), fmt(m.crrRef, 3), fmt(m.fs, 2), pct(m.pli),
       { t: m.pli > 0.5 ? "Liquefaction likely" : "Liquefaction unlikely", color: m.pli > 0.5 ? "C0392B" : "2E7D4F", b: true }, pct(m.drp)]);
   }
-  b += table(sumRows, { widths: [1500, 1300, 1200, 900, 1100, 900, 1900, 1200, 900, 1000, 2000, 1100], sz: 17 });
+  b += table(sumRows, { widths: [1400, 1250, 1150, 850, 1100, 850, 1900, 1150, 1000, 850, 950, 1900, 1000], sz: 17 });
 
   // 2. inputs
   b += H1("2. Inputs");
   b += table([
-    ["M_{w}", "PGA_{RotD50} (g)", "GWT depth (m)", "V_{S,12m} (m/s)", "r_{d}", "P_{L} for CRR", "DPT ER (%)", "C_{E} = ER/90", "P_{a} (kPa)"],
-    [fmt(INP.mw, 2), fmt(INP.pga, 3), fmt(INP.gwt, 2), fmt(INP.vs12, 0) + (INP.vs12 > 230 ? " (230 used)" : "") + " (" + INP.vs12Src + ")", "Cetin & Seed (2004), Eq. 12", `${pl}%`, fmt(INP.erDPT ?? 90, 1), fmt((INP.erDPT ?? 90) / 90, 3), fmt(PA, 3)],
+    ["Units", "M_{w}", "PGA_{RotD50} (g)", `GWT depth (${uL})`, `V_{S,12m} (${uV})`, "r_{d}", "P_{L} for CRR", "DPT ER (%)", "C_{E} = ER/90", "P_{a} (kPa)"],
+    [unitSys === "si" ? "SI" : "Imperial (calculations in SI)", fmt(INP.mw, 2), fmt(INP.pga, 3), dU("len", INP.gwt), dU("vel", INP.vs12) + (INP.vs12 > 230 ? ` (${dU("vel", 230)} used)` : "") + " (" + INP.vs12Src + ")", "Cetin & Seed (2004), Eq. 12", `${pl}%`, fmt(INP.erDPT ?? 90, 1), fmt((INP.erDPT ?? 90) / 90, 3), fmt(PA, 3)],
   ], { sz: 17 });
   b += H2("Soil profile");
-  const pRows = [["#", "From (m)", "To (m)", "Description", "γ above (kN/m³)", "γ below (kN/m³)", "D_{50} (mm)", "GC (%)", "FC (%)", "Eval. depth (m)", "DPT-N_{field}", "V_{S} (m/s)", "CSR override", "Checks"]];
-  for (const r of RES.layers) pRows.push([r.idx, fmt(r.from, 2), fmt(r.to, 2), { t: r.desc || "", align: "left" }, fmt(r.gA, 2) + (r.gAuto ? "†" : ""), fmt(r.gB, 2) + (r.gAuto ? "†" : ""),
-    isNum(r.d50In) ? fmt(r.d50In, 2) : "4.75‡", isNum(r.gc) ? fmt(r.gc, 1) : "–", isNum(r.fc) ? fmt(r.fc, 1) : "–", fmt(r.z, 2), isNum(r.nField) ? fmt(r.nField, 1) : "–", isNum(r.vsField) ? fmt(r.vsField, 0) : "–",
+  const pRows = [["#", `From (${uL})`, `To (${uL})`, "Description", `γ above (${uG})`, `γ below (${uG})`, "D_{50} (mm)", "GC (%)", "FC (%)", "PI (%)", `Test depth (${uL})`, "DPT-N_{field}", `V_{S} (${uV})`, "CSR override", "Checks"]];
+  for (const r of RES.layers) pRows.push([r.idx, dU("len", r.from), dU("len", r.to), { t: r.desc || "", align: "left" }, dU("gam", r.gA, 2) + (r.gAuto ? "†" : ""), dU("gam", r.gB, 2) + (r.gAuto ? "†" : ""),
+    isNum(r.d50In) ? fmt(r.d50In, 2) : "4.75‡", isNum(r.gc) ? fmt(r.gc, 1) : "–", isNum(r.fc) ? fmt(r.fc, 1) : "–", isNum(r.pi) ? (r.pi === 0 ? "NP" : fmt(r.pi, 1)) : "–", dU("len", r.zTest), isNum(r.nField) ? fmt(r.nField, 1) : "–", isNum(r.vsField) ? dU("vel", r.vsField) : "–",
     r.csrSrc === "user" ? fmt(r.csr, 3) : "–", { t: r.warn.map(w => w.t).join(" ") || "OK", align: "left" }]);
-  b += table(pRows, { widths: [400, 750, 750, 2100, 950, 950, 800, 700, 700, 900, 900, 800, 850, 3650], sz: 15 });
-  b += para("† From Eq. (3): γ_{d} = 18.5 + 3·log_{10}(D_{50}) above the water table, plus 2.0 kN/m³ below it. ‡ D_{50} not given; reference value used.", { sz: 15, color: "4A5566" });
+  b += table(pRows, { widths: [400, 700, 700, 1950, 900, 900, 750, 650, 650, 600, 850, 850, 800, 800, 3500], sz: 15 });
+  b += para(`† From Eq. (3): γ_{d} = 18.5 + 3·log_{10}(D_{50}) above the water table, plus 2.0 kN/m³ (${dU("gam", 2, 1)} ${uG}) below it. ‡ D_{50} not given; reference value used.`, { sz: 15, color: "4A5566" });
 
   // 3. results by layer
   b += H1("3. Results by layer");
-  const rr = [["#", "z (m)", "σ_{v} (kPa)", "σ′_{v} (kPa)", "r_{d}", "CSR", "N_{1,90}", "CRR_{50%}", "FS", "P_{L}", "DRP", "V_{S1} (m/s)", "CRR_{50%}", "FS", "P_{L}", "DRP"]];
+  const rr = [["#", `z (${uL})`, `σ_{v} (${uS})`, `σ′_{v} (${uS})`, "r_{d}", "CSR", "N_{1,90}", "CRR_{50%}", "CRR_{ref}", "FS", "P_{L}", "DRP", `V_{S1} (${uV})`, "CRR_{50%}", "CRR_{ref}", "FS", "P_{L}", "DRP"]];
   const critD = RES.dpt && RES.dpt.crit ? RES.dpt.crit.idx : null, critV = RES.vs && RES.vs.crit ? RES.vs.crit.idx : null;
   for (const r of RES.layers) {
-    if (!r.ok) { rr.push([r.idx, fmt(r.z, 2), fmt(r.sv, 1), fmt(r.svp, 1), { t: "above the water table – not evaluated", span: 12 }]); continue; }
-    const cells = (key, star, dig) => { const m = r[key]; if (!m) return ["–", "–", "–", "–", "–"];
+    if (!r.ok) { rr.push([r.idx, dU("len", r.z), dU("str", r.sv), dU("str", r.svp), { t: "above the water table – not evaluated", span: 14 }]); continue; }
+    const cells = (key, star) => { const m = r[key]; if (!m) return ["–", "–", "–", "–", "–", "–"];
       const hot = (v) => ({ t: v, color: m.pli > 0.5 ? "C0392B" : "2E7D4F", b: true });
-      return [(star === r.idx ? "★ " : "") + fmt(m.x, dig), fmt(m.crr50, 3), hot(fmt(m.fs, 2)), hot(pct(m.pli)), pct(m.drp)]; };
-    rr.push([r.idx, fmt(r.z, 2), fmt(r.sv, 1), fmt(r.svp, 1), fmt(r.rd, 3), fmt(r.csr, 3) + (r.csrSrc === "user" ? "*" : ""), ...cells("dpt", critD, 1), ...cells("vs", critV, 0)]);
+      return [(star === r.idx ? "★ " : "") + (key === "vs" ? dU("vel", m.x) : fmt(m.x, 1)), fmt(m.crr50, 3), fmt(m.crrRef, 3), hot(fmt(m.fs, 2)), hot(pct(m.pli)), pct(m.drp)]; };
+    rr.push([r.idx, dU("len", r.z) + (r.split ? "†" : ""), dU("str", r.sv), dU("str", r.svp), fmt(r.rd, 3), fmt(r.csr, 3) + (r.csrSrc === "user" ? "*" : ""), ...cells("dpt", critD), ...cells("vs", critV)]);
   }
-  b += table(rr, { widths: [500, 800, 950, 950, 800, 850, 1100, 1000, 800, 900, 900, 1150, 1000, 800, 900, 900], sz: 16 });
-  b += para("Columns 7–11: DPT model (Eq. 10); columns 12–16: V_{S} model (Eq. 11). ★ critical layer. * CSR from user override. Every submerged layer is evaluated as if it were critical. DRP = database representativeness probability, 1 − F_{χ²(5)}(d_{M}²) of (ln N_{1,90} or ln V_{S1}, ln D_{50}, ln CSR, ln σ′_{v}, ln M_{w}) (method of Cetin et al. 2026, JGGE): > 50% well represented; < 5% outlier; < 0.1% use discouraged.", { sz: 15, color: "4A5566" });
+  b += table(rr, { widths: [450, 750, 850, 850, 700, 800, 1000, 850, 850, 700, 800, 800, 1050, 850, 850, 700, 800, 800], sz: 16 });
+  b += para("Columns 7–12: DPT model (Eq. 10); columns 13–18: V_{S} model (Eq. 11). ★ critical layer. * CSR from user override. † Layer crossing the water table with its test depth above it: N_{1,90} and V_{S1} normalized at the test depth, stresses and CSR at the middle of the saturated part. CRR_{ref} = CRR_{50%}/(K_{Mw}·K_{σ}·K_{D50}) at M_{w} = 7.5, σ′_{v} = 1 atm, D_{50} = 4.75 mm. Every submerged layer is evaluated as if it were critical. DRP = database representativeness probability, 1 − F_{χ²(5)}(d_{M}²) of (ln N_{1,90} or ln V_{S1}, ln D_{50}, ln CSR, ln σ′_{v}, ln M_{w}) (method of Cetin et al. 2026, JGGE): > 50% well represented; < 5% outlier; < 0.1% use discouraged.", { sz: 15, color: "4A5566" });
 
   // 4. checks
   b += H1("4. Checks");
@@ -296,12 +302,14 @@ async function buildDocx() {
   const eqs = [
     "CSR_{σ′v,Mw} = 0.65 · (PGA_{RotD50}/g) · (σ_{v}/σ′_{v}) · r_{d}  [Eq. 4; r_{d} from Cetin and Seed (2004), Eq. 12]",
     "DRP = 1 − F_{χ²(5)}(d_{M}²), d_{M}² = (x − μ)^{T} Σ^{−1} (x − μ), x = (ln N_{1,90} or ln V_{S1}, ln D_{50}, ln CSR, ln σ′_{v}, ln M_{w})  [Cetin et al. 2026, JGGE, Eqs. 21–22]",
-    "DPT-N_{1,90} = DPT-N_{field} · (P_{a}/σ′_{v})^{0.5} · (ER/90%)  [Eq. 1];  V_{S1} = V_{S} · (P_{a}/σ′_{v})^{0.25}  [Eq. 2]",
+    "DPT-N_{1,90} = DPT-N_{field} · (P_{a}/σ′_{v})^{0.5} · (ER/90%)  [Eq. 1];  V_{S1} = V_{S} · (P_{a}/σ′_{v})^{0.25}, V_{S1} in m/s  [Eq. 2];  σ′_{v} at the test depth, not below P_{a}/4 (C_{N} ≤ 2.0)",
     "γ_{d} = 18.5 + 3 · log_{10}(D_{50})  [Eq. 3, used when unit weights are blank]",
     "DPT: P_{L} = Φ{−[−ln CSR − 1.07 ln M_{w} + 0.34 ln(σ′_{v}/P_{a}) − 0.034 ln D_{50} + 0.444 + 0.021·N_{1,90}^{1.176}] / 0.216}  [Eq. 10]",
     "V_{S}: P_{L} = Φ{−[−ln CSR − 1.07 ln M_{w} + 0.254 ln(σ′_{v}/P_{a}) − 0.008 ln D_{50} − 2.13 + 0.217·V_{S1}^{0.486}] / 0.286}  [Eq. 11]",
     "CRR(P_{L}) = exp[−θ_{1} ln M_{w} + θ_{2} ln(σ′_{v}/P_{a}) − θ_{3} ln D_{50} + θ_{4} + θ_{5}·x^{θ6} + σ_{ε}·Φ^{−1}(P_{L})]  [Eq. 9]",
     "FS = CRR(P_{L} = 50%) / CSR;  CRR(50%)/CRR(P_{L}) = exp[−σ_{ε}·Φ^{−1}(P_{L})]  [Eqs. 12–13]",
+    "K_{Mw} = (M_{w}/7.5)^{−θ1}, K_{σ} = (σ′_{v}/P_{a})^{θ2}, K_{D50} = (D_{50}/4.75)^{−θ3};  CRR_{ref} = CRR(P_{L} = 50%) / (K_{Mw}·K_{σ}·K_{D50})",
+    "Applicability: submerged layers with GC ≥ 20% and PI < 15%; 7% < PI < 15% flagged (estimated response may be conservatively biased).",
   ];
   b += eqs.map(t => para(t, { sz: 18, after: 40, font: "Cambria" })).join("");
 

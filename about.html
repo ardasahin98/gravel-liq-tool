@@ -6,8 +6,8 @@
 <title>Gravel Liquefaction Tool – Inputs, method and citation</title>
 <meta name="description" content="Estimate the probability of liquefaction triggering in gravelly soils from Dynamic Penetration Test (DPT) blow counts or shear wave velocity (VS), following Cetin, Sahin, Zhou and Xia (2026).">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2314283f'/%3E%3Ccircle cx='10' cy='20' r='5' fill='%23c9a227'/%3E%3Ccircle cx='21' cy='13' r='6' fill='%23e7f0f9'/%3E%3Ccircle cx='22' cy='24' r='3' fill='%23c9a227'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=1.0.4">
-<link rel="stylesheet" href="css/gravel.css?v=1.0.4">
+<link rel="stylesheet" href="css/style.css?v=1.1.0">
+<link rel="stylesheet" href="css/gravel.css?v=1.1.0">
 </head>
 <body>
 
@@ -35,7 +35,7 @@
 <div class="doc" style="margin-top:6px">
   <section id="inputs">
     <h2>Inputs</h2>
-    <p>All inputs are in SI units. Enter them in the boxes of the tool, load an example, or import a file made from one of the templates: <a href="templates/Gravel_Liquefaction_Template.xlsx" download>Excel template</a> or <a href="templates/Gravel_Liquefaction_Template.json" download>JSON template</a>. Inputs saved with <b>Save inputs</b> can be imported again later.</p>
+    <p>Inputs are in SI units by default. Choose <b>Imperial</b> under Units in box 1 to enter depths in ft, unit weights in pcf and V<sub>S</sub> in ft/s; the results are then shown in ft, psf and ft/s. All calculations are made in SI (1 ft = 0.3048 m, 1 pcf = 0.157087 kN/m³, 1 psf = 0.0478803 kPa), so both systems give the same results. D<sub>50</sub> is always in mm, and the triggering-curve plots stay in SI (V<sub>S1</sub> in m/s), as in Fig. 5 of the paper. Enter them in the boxes of the tool, load an example, or import a file made from one of the templates: <a href="templates/Gravel_Liquefaction_Template.xlsx" download>Excel template</a> or <a href="templates/Gravel_Liquefaction_Template.json" download>JSON template</a>. Inputs saved with <b>Save inputs</b> can be imported again later.</p>
     <h3>Earthquake and site (box 1)</h3>
     <table class="tbl" style="max-width:900px">
       <thead><tr><th style="text-align:left">Input</th><th style="text-align:left">Unit</th><th style="text-align:left">Notes</th></tr></thead>
@@ -51,7 +51,7 @@
     <h3>In-situ tests (box 2)</h3>
     <ul>
       <li><b>DPT hammer energy ratio, ER</b>: measured energy ratio of the DPT hammer (120 kg hammer, 100 cm drop, 74 mm cone with a 60° apex). Blow counts are corrected to the 90% reference energy with C<sub>E</sub> = ER/90. The database values were measured between 89% and 91%.</li>
-      <li><b>Critical layer</b>: <b>Auto</b> picks, for each model, the submerged layer with GC ≥ 20% and the highest P<sub>L</sub>. A layer can also be chosen by hand.</li>
+      <li><b>Critical layer</b>: <b>Auto</b> picks, for each model, the submerged layer with GC ≥ 20%, PI &lt; 15% and the highest P<sub>L</sub>. A layer can also be chosen by hand.</li>
     </ul>
     <h3>Soil profile (box 4)</h3>
     <table class="tbl" style="max-width:900px">
@@ -62,7 +62,8 @@
         <tr><td>γ above, γ below</td><td style="text-align:left">kN/m³</td><td style="text-align:left">Eq. (3): γ<sub>d</sub> = 18.5 + 3·log<sub>10</sub>(D<sub>50</sub>) above the water table and γ<sub>d</sub> + 2.0 below it (Chen and Kulhawy 2014, as adopted in the paper).</td></tr>
         <tr><td>D<sub>50</sub></td><td style="text-align:left">mm</td><td style="text-align:left">4.75 mm (reference value of Fig. 5) with a warning.</td></tr>
         <tr><td>GC, FC</td><td style="text-align:left">%</td><td style="text-align:left">Used only for the applicability checks.</td></tr>
-        <tr><td>Eval. depth</td><td style="text-align:left">m</td><td style="text-align:left">Mid-depth of the layer.</td></tr>
+        <tr><td>PI</td><td style="text-align:left">%</td><td style="text-align:left">Plasticity index of the fines; blank or 0 is nonplastic (NP). PI ≥ 15%: outside the scope of the method (flagged and left out of the automatic critical-layer choice). 7% &lt; PI &lt; 15%: flagged, because the estimated response may be conservatively biased.</td></tr>
+        <tr><td>Test depth</td><td style="text-align:left">m</td><td style="text-align:left">Depth of the DPT/V<sub>S</sub> measurement that represents the layer; blank is mid-depth. σ<sub>v</sub>, σ′<sub>v</sub>, C<sub>N</sub>, r<sub>d</sub>, CSR and K<sub>σ</sub> are computed here. If the layer crosses the water table and this depth is above it, N<sub>1,90</sub> and V<sub>S1</sub> are normalized at the test depth and the layer is evaluated at the middle of its saturated part (marked † in the results).</td></tr>
         <tr><td>DPT-N<sub>field</sub></td><td style="text-align:left">blows/30 cm</td><td style="text-align:left">Layer not evaluated with the DPT model.</td></tr>
         <tr><td>V<sub>S</sub></td><td style="text-align:left">m/s</td><td style="text-align:left">Layer not evaluated with the V<sub>S</sub> model.</td></tr>
         <tr><td>CSR override</td><td style="text-align:left">–</td><td style="text-align:left">CSR from Eq. (4). A value entered here (for example from a site response analysis) replaces it.</td></tr>
@@ -70,9 +71,9 @@
     </table>
     <h3>Import files</h3>
     <ul>
-      <li><b>Excel</b> (.xlsx, .xls, .ods): a <b>Site</b> sheet (Parameter, Value, Unit, Notes, key) and a <b>Layers</b> sheet with one row per layer. Column names are matched loosely (for example “Top”, “Bottom”, “Gravel content”, “DPT N” and “Vs” are recognized), and a units row under the headers is skipped. If there is no Site sheet, only the layers are read and the current site inputs are kept.</li>
+      <li><b>Excel</b> (.xlsx, .xls, .ods): a <b>Site</b> sheet (Parameter, Value, Unit, Notes, key) and a <b>Layers</b> sheet with one row per layer. Column names are matched loosely (for example “Top”, “Bottom”, “Gravel content”, “DPT N” and “Vs” are recognized), and a units row under the headers is skipped. Values are read as SI unless the <b>Units</b> row of the Site sheet says Imperial (ft, pcf, ft/s). If there is no Site sheet, only the layers are read and the current site inputs are kept.</li>
       <li><b>CSV</b>: read as the Layers sheet.</li>
-      <li><b>JSON</b>: the format written by <b>Save inputs</b> (keys <code>inp</code>, <code>project</code>, <code>layers</code>).</li>
+      <li><b>JSON</b>: the format written by <b>Save inputs</b> (keys <code>units</code>, <code>inp</code>, <code>project</code>, <code>layers</code>). Values in JSON files are always SI; <code>units</code> only sets the display.</li>
     </ul>
   </section>
 
@@ -87,6 +88,7 @@
     <h3>Resistance</h3>
     <div class="eq">DPT-N<sub>1,90</sub> = DPT-N<sub>field</sub> · (P<sub>a</sub>/σ′<sub>v</sub>)<sup>0.5</sup> · (ER/90%) &nbsp;&nbsp; (Eq. 1)</div>
     <div class="eq">V<sub>S1</sub> = V<sub>S</sub> · (P<sub>a</sub>/σ′<sub>v</sub>)<sup>0.25</sup> &nbsp;&nbsp; (Eq. 2)</div>
+    <p>σ′<sub>v</sub> in both normalizations is taken at the test depth and not below P<sub>a</sub>/4 = 25.3 kPa, so C<sub>N</sub> ≤ 2.0 (the database has σ′<sub>v</sub> ≥ 27 kPa). V<sub>S1</sub> is computed in m/s, as calibrated.</p>
     <h3>Probability of liquefaction and CRR</h3>
     <div class="eq">DPT: P<sub>L</sub> = Φ{ −[ −ln CSR − 1.07 ln M<sub>w</sub> + 0.34 ln(σ′<sub>v</sub>/P<sub>a</sub>) − 0.034 ln D<sub>50</sub> + 0.444 + 0.021·DPT-N<sub>1,90</sub><sup>1.176</sup> ] / 0.216 } &nbsp;&nbsp; (Eq. 10)</div>
     <div class="eq">V<sub>S</sub>: P<sub>L</sub> = Φ{ −[ −ln CSR − 1.07 ln M<sub>w</sub> + 0.254 ln(σ′<sub>v</sub>/P<sub>a</sub>) − 0.008 ln D<sub>50</sub> − 2.13 + 0.217·V<sub>S1</sub><sup>0.486</sup> ] / 0.286 } &nbsp;&nbsp; (Eq. 11)</div>
@@ -94,7 +96,7 @@
     <div class="eq">FS = CRR(P<sub>L</sub> = 50%) / CSR; &nbsp; CRR(50%)/CRR(P<sub>L</sub>) = exp[−σ<sub>ε</sub>·Φ<sup>−1</sup>(P<sub>L</sub>)] &nbsp;&nbsp; (Eqs. 12–13)</div>
     <p>CSR in these equations is the unadjusted value: the effects of magnitude, effective stress and grain size are inside the equations. P<sub>a</sub> = 101.325 kPa. The tool uses the model error σ<sub>ε</sub> only; the uncertainty of the inputs is not propagated.</p>
     <h3>Triggering curves</h3>
-    <p>The plots show CRR at P<sub>L</sub> = 5, 20, 50, 80 and 95% under the reference conditions of Fig. 5 (M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm). The case histories of Table 4 and the layers of the profile are plotted at CSR<sub>ref</sub> = CSR / (K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>), with K<sub>Mw</sub> = (M<sub>w</sub>/7.5)<sup>−1.07</sup>, K<sub>σ</sub> = (σ′<sub>v</sub>/P<sub>a</sub>)<sup>θ<sub>2</sub></sup> and K<sub>D50</sub> = (D<sub>50</sub>/4.75)<sup>−θ<sub>3</sub></sup>. Case histories without D<sub>50</sub> use K<sub>D50</sub> = 1.</p>
+    <p>The plots show CRR at P<sub>L</sub> = 5, 20, 50, 80 and 95% under the reference conditions of Fig. 5 (M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm). The case histories of Table 4 and the layers of the profile are plotted at CSR<sub>ref</sub> = CSR / (K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>); the results also give CRR<sub>ref</sub> = CRR(P<sub>L</sub> = 50%) / (K<sub>Mw</sub>·K<sub>σ</sub>·K<sub>D50</sub>), with K<sub>Mw</sub> = (M<sub>w</sub>/7.5)<sup>−1.07</sup>, K<sub>σ</sub> = (σ′<sub>v</sub>/P<sub>a</sub>)<sup>θ<sub>2</sub></sup> and K<sub>D50</sub> = (D<sub>50</sub>/4.75)<sup>−θ<sub>3</sub></sup>. Case histories without D<sub>50</sub> use K<sub>D50</sub> = 1.</p>
     <p>The plots are redrawn in the style of Fig. 5 of the paper from the Table 4 case histories (mean values with ±1σ bars; Class A large, Class B small), with the P<sub>L</sub> curves of Eqs. (10)–(13) using σ<sub>ε</sub> = 0.216 (DPT) and 0.286 (V<sub>S</sub>). Points beyond the axes are drawn on the edge as triangles (DPT-N<sub>1,90</sub> &gt; 60 at “60+”; CSR &gt; 0.8 at 0.8). Case histories excluded from the database (Table 2) are not shown.</p>
     <h3>Database representativeness probability</h3>
     <p>Following Cetin et al. (2026), <em>J. Geotech. Geoenviron. Eng.</em> 152(12): 04026131 (Eqs. 21–22), the tool computes the Mahalanobis distance of the predictor variables of the critical layer from the centroid of the gravel case-history database (Table 4), using the case histories with the same resistance measurement:</p>
@@ -109,6 +111,7 @@
       <li>Saturated gravelly soils with gravel content GC ≥ 20%. Layers with GC &lt; 20% are flagged and should be assessed with a sand-based procedure.</li>
       <li>Database ranges: M<sub>w</sub> 6.0–9.2; σ′<sub>v</sub> about 26–209 kPa; DPT-N<sub>1,90</sub> 2.3–61.8; V<sub>S1</sub> 107–516 m/s; D<sub>50</sub> 0.3–36 mm. Values outside these ranges are flagged.</li>
       <li>The high-CSR region has few gravelly case histories, where the available triggering models differ the most.</li>
+      <li>Layers with PI ≥ 15% are outside the scope of the method; 7% &lt; PI &lt; 15% is flagged because the estimated response may be conservatively biased.</li>
       <li>FC &gt; 30% is flagged because the fines fraction may control the response; check susceptibility.</li>
     </ul>
   </section>
@@ -118,7 +121,7 @@
     <div class="symtbl"><table class="tbl"><tbody>
       <tr><td>CSR</td><td>Cyclic stress ratio, CSR<sub>σ′v,Mw</sub> (Eq. 4)</td><td>–</td></tr>
       <tr><td>CRR</td><td>Cyclic resistance ratio at a given P<sub>L</sub></td><td>–</td></tr>
-      <tr><td>CSR<sub>ref</sub></td><td>CSR adjusted to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm</td><td>–</td></tr>
+      <tr><td>CSR<sub>ref</sub>, CRR<sub>ref</sub></td><td>CSR and CRR(P<sub>L</sub> = 50%) adjusted to M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm and D<sub>50</sub> = 4.75 mm</td><td>–</td></tr>
       <tr><td>P<sub>L</sub></td><td>Probability of liquefaction triggering</td><td>%</td></tr>
       <tr><td>FS</td><td>Factor of safety, CRR(P<sub>L</sub> = 50%)/CSR</td><td>–</td></tr>
       <tr><td>DPT-N<sub>field</sub></td><td>Field DPT blow count per 30 cm</td><td>blows/30 cm</td></tr>
@@ -133,6 +136,7 @@
       <tr><td>PGA<sub>RotD50</sub></td><td>Peak ground acceleration, RotD50 component</td><td>g</td></tr>
       <tr><td>D<sub>50</sub></td><td>Median grain size</td><td>mm</td></tr>
       <tr><td>GC, FC</td><td>Gravel content and fines content</td><td>%</td></tr>
+      <tr><td>PI</td><td>Plasticity index of the fines (NP: nonplastic)</td><td>%</td></tr>
       <tr><td>K<sub>Mw</sub>, K<sub>σ</sub>, K<sub>D50</sub></td><td>Adjustment factors relative to the reference conditions</td><td>–</td></tr>
       <tr><td>σ<sub>ε</sub></td><td>Model error standard deviation: 0.216 (DPT), 0.286 (V<sub>S</sub>)</td><td>–</td></tr>
       <tr><td>DRP, d<sub>M</sub></td><td>Database representativeness and Mahalanobis distance</td><td>%, –</td></tr>
@@ -168,7 +172,7 @@
   </section>
 </div>
 
-<footer>Gravel Liquefaction Tool · v1.0.0 · <a class="btn sm lic-btn" href="#license">License</a></footer>
-<script src="js/nav.js?v=1.0.4"></script>
+<footer>Gravel Liquefaction Tool · v1.1.0 · <a class="btn sm lic-btn" href="#license">License</a></footer>
+<script src="js/nav.js?v=1.1.0"></script>
 </body>
 </html>

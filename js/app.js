@@ -3,7 +3,7 @@
 "use strict";
 
 const $ = (id) => document.getElementById(id);
-const LAYER_KEYS = ["from", "to", "desc", "gAbove", "gBelow", "d50", "gc", "fc", "zEval", "nField", "vs", "csrUser"];
+const LAYER_KEYS = ["from", "to", "desc", "gAbove", "gBelow", "d50", "gc", "fc", "pi", "zEval", "nField", "vs", "csrUser"];
 const TEXT_KEYS = new Set(["desc"]);
 const INPUT_IDS = { mw: "iMw", pga: "iPga", gwt: "iGwt", vs12: "iVs12", pl: "iPl", er: "iEr", critDPT: "iCritDPT", critVS: "iCritVS" };
 const PROJECT_IDS = { project: "pProject", site: "pSite", by: "pBy", date: "pDate", notes: "pNotes" };
@@ -11,6 +11,39 @@ const PROJECT_IDS = { project: "pProject", site: "pSite", by: "pBy", date: "pDat
 let layers = [];        // [{from:"0", to:"2", ...}] as typed (strings)
 let RES = null;         // last analysis
 let INP = null;         // last numeric inputs
+
+/* ================= units ================= */
+/* Calculations are always in SI. With Imperial units the typed values (layers, GWT, Vs,12m) are in ft, pcf and ft/s;
+   they are converted to SI before the analysis and the results are converted back for display. D50 stays in mm.
+   Saved JSON files always hold SI values (with "units" recording the display choice). */
+const UNITS = {
+  si:  { len: ["m", 1, 2], gam: ["kN/m³", 1, 1], vel: ["m/s", 1, 0], str: ["kPa", 1, 1] },
+  imp: { len: ["ft", 0.3048, 1], gam: ["pcf", 0.157087, 1], vel: ["ft/s", 0.3048, 0], str: ["psf", 0.0478803, 0] },
+};
+const LAYER_Q = { from: "len", to: "len", zEval: "len", gAbove: "gam", gBelow: "gam", vs: "vel" };
+const INPUT_Q = { iGwt: "len", iVs12: "vel" };
+const TYPED_DIGITS = { len: 3, gam: 2, vel: 1 };   // rounding of typed values when the unit system is switched
+let unitSys = "si";
+const U = (q) => UNITS[unitSys][q][0];
+const toSI = (q, v) => (isNum(v) ? v * UNITS[unitSys][q][1] : v);
+const fromSI = (q, v) => (isNum(v) ? v / UNITS[unitSys][q][1] : v);
+/* display of an SI value in the current units: d(q, v) uses the default digits of the unit, d(q, v, n) overrides them */
+const dU = (q, v, n) => fmt(fromSI(q, v), n ?? UNITS[unitSys][q][2]);
+function setUnitFormat() {
+  UF.len = (v) => `${dU("len", v)} ${U("len")}`;
+  UF.str = (v, n) => `${dU("str", v, unitSys === "si" ? n : 0)} ${U("str")}`;
+  UF.vel = (v) => `${dU("vel", v)} ${U("vel")}`;
+  document.querySelectorAll("[data-u]").forEach(e => (e.textContent = U(e.dataset.u)));
+}
+function switchUnits(next) {
+  if (next === unitSys || !UNITS[next]) return;
+  const conv = (q, str) => { const v = num(str); if (!isNum(v)) return str; const si = toSI(q, v); return String(+(si / UNITS[next][q][1]).toFixed(TYPED_DIGITS[q])); };
+  layers.forEach(l => Object.entries(LAYER_Q).forEach(([k, q]) => (l[k] = conv(q, l[k]))));
+  Object.entries(INPUT_Q).forEach(([id, q]) => ($(id).value = conv(q, $(id).value)));
+  unitSys = next; $("iUnits").value = next;
+  setUnitFormat(); renderProfile(); recompute();
+}
+$("iUnits").addEventListener("change", (e) => switchUnits(e.target.value));
 
 /* ================= examples ================= */
 /* Examples: synthetic profiles for demonstration (not case histories). */
@@ -27,7 +60,7 @@ function addLayer() {
   const last = layers[layers.length - 1];
   const from = last && last.to !== "" ? last.to : (layers.length ? "" : "0");
   const l = blankLayer(from);
-  if (last) ["gAbove", "gBelow", "d50", "gc", "fc"].forEach(k => (l[k] = last[k]));
+  if (last) ["gAbove", "gBelow", "d50", "gc", "fc", "pi"].forEach(k => (l[k] = last[k]));
   layers.push(l); renderProfile(); schedule();
   const rows = $("pBody").rows; if (rows.length) rows[rows.length - 1].querySelector('input[data-k="to"]').focus();
 }
@@ -58,13 +91,13 @@ const num = (s) => { if (s === null || s === undefined) return null; const t = S
 function readInputs() {
   const v = (id) => num($(id).value);
   return {
-    mw: v("iMw"), pga: v("iPga"), gwt: v("iGwt"), vs12: v("iVs12"),
+    mw: v("iMw"), pga: v("iPga"), gwt: toSI("len", v("iGwt")), vs12: toSI("vel", v("iVs12")),
     plTarget: (v("iPl") ?? 50) / 100, erDPT: v("iEr"),
     critDPT: $("iCritDPT").value, critVS: $("iCritVS").value,
   };
 }
 function readLayers() {
-  return layers.map(l => { const o = {}; LAYER_KEYS.forEach(k => (o[k] = TEXT_KEYS.has(k) ? l[k] : num(l[k]))); return o; });
+  return layers.map(l => { const o = {}; LAYER_KEYS.forEach(k => (o[k] = TEXT_KEYS.has(k) ? l[k] : (LAYER_Q[k] ? toSI(LAYER_Q[k], num(l[k])) : num(l[k])))); return o; });
 }
 
 /* ================= recompute ================= */
@@ -83,12 +116,12 @@ function recompute() {
     const bad = (k, cond) => { const el = row.querySelector(`input[data-k="${k}"]`); if (el) el.classList.toggle("bad", !!cond); };
     bad("from", !isNum(l.from) || l.from < 0); bad("to", !isNum(l.to) || (isNum(l.from) && l.to <= l.from));
     bad("d50", isNum(l.d50) && l.d50 <= 0); bad("gc", isNum(l.gc) && (l.gc < 0 || l.gc > 100)); bad("fc", isNum(l.fc) && (l.fc < 0 || l.fc > 100));
-    bad("nField", isNum(l.nField) && l.nField < 0); bad("vs", isNum(l.vs) && l.vs <= 0); bad("csrUser", isNum(l.csrUser) && l.csrUser <= 0);
+    bad("pi", isNum(l.pi) && (l.pi < 0 || l.pi > 100)); bad("nField", isNum(l.nField) && l.nField < 0); bad("vs", isNum(l.vs) && l.vs <= 0); bad("csrUser", isNum(l.csrUser) && l.csrUser <= 0);
     bad("zEval", isNum(l.zEval) && isNum(l.from) && isNum(l.to) && (l.zEval < l.from || l.zEval > l.to));
     // placeholders = defaults used when blank
     const d50 = isNum(l.d50) && l.d50 > 0 ? l.d50 : D50_REF, gd = gammaDryFromD50(d50);
-    setPh(row, "gAbove", gd.toFixed(1)); setPh(row, "gBelow", (gd + 2).toFixed(1)); setPh(row, "d50", "4.75");
-    setPh(row, "zEval", isNum(l.from) && isNum(l.to) ? ((l.from + l.to) / 2).toFixed(2) : "");
+    setPh(row, "gAbove", dU("gam", gd)); setPh(row, "gBelow", dU("gam", gd + 2)); setPh(row, "d50", "4.75"); setPh(row, "pi", "NP");
+    setPh(row, "zEval", isNum(l.from) && isNum(l.to) ? dU("len", (l.from + l.to) / 2) : "");
   });
   updateCritSelects(L);
   if (!ready || !hasLayer) {
@@ -100,7 +133,7 @@ function recompute() {
   const vsProf = vs12FromLayers(L);
   inp.vs12Src = isNum(inp.vs12) ? "entered" : (vsProf ? "profile" : "default");
   if (!isNum(inp.vs12)) inp.vs12 = vsProf ? Math.round(vsProf) : VS12_DEFAULT;
-  $("iVs12").placeholder = vsProf ? `${Math.round(vsProf)} (from profile)` : "160 (default)";
+  $("iVs12").placeholder = vsProf ? `${dU("vel", Math.round(vsProf))} (from profile)` : `${dU("vel", VS12_DEFAULT)} (default)`;
   INP = inp; RES = analyze(inp, L);
   $("emptyState").hidden = true; $("resView").hidden = false;
   renderChecks(); renderSummary("dpt"); renderSummary("vs"); renderWarnings(); renderTable(); renderEquations();
@@ -115,7 +148,7 @@ function updateCritSelects(L) {
   for (const [id, key] of [["iCritDPT", "nField"], ["iCritVS", "vs"]]) {
     const s = $(id), cur = s.value;
     const opts = ['<option value="auto">Auto (highest PL)</option>'];
-    L.forEach((l, i) => { if (isNum(l[key]) && isNum(l.from) && isNum(l.to)) opts.push(`<option value="${i + 1}">Layer ${i + 1} (${l.from}–${l.to} m)</option>`); });
+    L.forEach((l, i) => { if (isNum(l[key]) && isNum(l.from) && isNum(l.to)) opts.push(`<option value="${i + 1}">Layer ${i + 1} (${dU("len", l.from)}–${dU("len", l.to)} ${U("len")})</option>`); });
     const html = opts.join("");
     if (s.innerHTML !== html) { s.innerHTML = html; s.value = [...s.options].some(o => o.value === cur) ? cur : "auto"; }
   }
@@ -144,8 +177,11 @@ function shortFlag(t) {
   if (t.startsWith("Gravel content not")) return "GC?";
   if (t.startsWith("D50 not")) return "D50?";
   if (t.startsWith("FC >")) return "FC > 30%";
-  if (t.startsWith("C_N")) return "C_N > 2";
-  if (t.startsWith("Evaluation depth")) return "depth?";
+  if (t.startsWith("σ′v at the test depth")) return "C_N = 2.0";
+  if (t.startsWith("Test depth")) return "depth?";
+  if (t.startsWith("Crosses the water")) return "split at GWT";
+  if (t.startsWith("PI ≥")) return "PI ≥ 15%";
+  if (t.startsWith("PI >")) return "PI > 7%";
   const m = t.match(/^(\S+(?: \S+)?) = .* outside/); if (m) return m[1].replace("σ′v", "σ′v") + " range";
   return "check";
 }
@@ -158,21 +194,22 @@ function renderSummary(key) {
   let html = `<h2><span>${label} <span class="muted" style="font-weight:400">(${eq})</span></span>`;
   if (!R) { el.innerHTML = html + `</h2><div class="none">No ${key === "dpt" ? "DPT blow counts" : "V<sub>S</sub> values"} entered.</div>`; return; }
   const r = R.crit;
-  if (!r) { el.innerHTML = html + `</h2><div class="none">No submerged layer with GC ≥ 20% and ${key === "dpt" ? "DPT data" : "V<sub>S</sub>"} to evaluate.</div>`; return; }
+  if (!r) { el.innerHTML = html + `</h2><div class="none">No submerged layer with GC ≥ 20%, PI &lt; 15% and ${key === "dpt" ? "DPT data" : "V<sub>S</sub>"} to evaluate.</div>`; return; }
   const b = r[key], plTxt = Math.round(INP.plTarget * 100);
-  html += `<span class="sub">${R.auto ? "auto" : "selected"}: layer ${r.idx} · ${fmt(r.from, 2)}–${fmt(r.to, 2)} m</span></h2>`;
+  html += `<span class="sub">${R.auto ? "auto" : "selected"}: layer ${r.idx} · ${dU("len", r.from)}–${dU("len", r.to)} ${U("len")}</span></h2>`;
   const liq = b.pli > 0.5;
   html += `<div class="big"><span class="v">${pct(b.pli)}</span><span class="l ${liq ? "liq" : "non"}">${liq ? "Liquefaction likely" : "Liquefaction unlikely"}</span></div>`;
   html += `<div class="gauge"><div class="track"></div><div class="med" style="left:${(b.pli * 100).toFixed(2)}%"></div></div>`;
   html += `<div class="gauge-labels"><span>P<sub>L</sub> 0%</span><span>50%</span><span>100%</span></div>`;
-  const resLbl = key === "dpt" ? "DPT-N<sub>1,90</sub>" : "V<sub>S1</sub> (m/s)";
+  const resLbl = key === "dpt" ? "DPT-N<sub>1,90</sub>" : `V<sub>S1</sub> (${U("vel")})`;
   const kv = [
     ["CSR", fmt(r.csr, 3), "Cyclic stress ratio, Eq. (4)" + (r.csrSrc === "user" ? " – user override" : "")],
-    [resLbl, key === "dpt" ? fmt(b.x, 1) : fmt(b.x, 0), key === "dpt" ? "Energy- and overburden-corrected DPT blow count, Eq. (1)" : "Overburden-corrected shear wave velocity, Eq. (2)"],
+    [resLbl, key === "dpt" ? fmt(b.x, 1) : dU("vel", b.x), key === "dpt" ? "Energy- and overburden-corrected DPT blow count, Eq. (1)" : "Overburden-corrected shear wave velocity, Eq. (2)"],
     ["CRR<sub>PL=50%</sub>", fmt(b.crr50, 3), "Cyclic resistance ratio at PL = 50%, Eq. (9)"],
     ["FS", fmt(b.fs, 2), "Factor of safety, CRR(PL = 50%) / CSR"],
-    ["σ′<sub>v</sub> (kPa)", fmt(r.svp, 1), "Vertical effective stress at the evaluation depth"],
-    ["z (m)", fmt(r.z, 2), "Evaluation depth"],
+    ["CRR<sub>ref</sub>", fmt(b.crrRef, 3), "CRR at PL = 50% under the reference conditions of Fig. 5 (Mw = 7.5, σ′v = 1 atm, D50 = 4.75 mm) = CRR / (K_Mw · K_σ · K_D50)"],
+    [`σ′<sub>v</sub> (${U("str")})`, unitSys === "si" ? fmt(r.svp, 1) : dU("str", r.svp), "Vertical effective stress at the evaluation depth"],
+    [`z (${U("len")})`, dU("len", r.z) + (r.split ? "†" : ""), r.split ? `Evaluation depth: middle of the saturated part of the layer (measured at ${dU("len", r.zTest)} ${U("len")}, above the water table)` : "Evaluation depth (= test depth)"],
   ];
   if (plTxt !== 50) kv.splice(3, 0, [`CRR<sub>PL=${plTxt}%</sub>`, fmt(b.crrPL, 3), `Cyclic resistance ratio at PL = ${plTxt}%`]);
   html += `<div class="kv">` + kv.map(([a, v, t]) => `<span class="tip" title="${esc(t)}">${a}</span><span>${v}</span>`).join("") + `</div>`;
@@ -191,10 +228,14 @@ function renderWarnings() {
   }
   const gcOut = RES.layers.filter(r => r.gcOut).map(r => r.idx);
   if (gcOut.length) items.push({ lvl: "warn", t: `Layer${gcOut.length > 1 ? "s" : ""} ${gcOut.join(", ")}: GC < 20%, excluded from the automatic critical-layer choice.` });
+  const piOut = RES.layers.filter(r => r.piOut).map(r => r.idx);
+  if (piOut.length) items.push({ lvl: "warn", t: `Layer${piOut.length > 1 ? "s" : ""} ${piOut.join(", ")}: PI ≥ 15%, outside the scope of the method and excluded from the automatic critical-layer choice.` });
   if (RES.dpt && RES.vs && RES.dpt.crit && RES.vs.crit && RES.dpt.crit.idx !== RES.vs.crit.idx) items.push({ lvl: "warn", t: `The DPT and VS models identify different critical layers (${RES.dpt.crit.idx} and ${RES.vs.crit.idx}).` });
-  if (INP.vs12Src === "default") items.push({ lvl: "info", t: "rd uses Vs,12m = 160 m/s (default of the gravel database), because the layer VS values do not cover 0–12 m." });
-  if (INP.vs12 > 230) items.push({ lvl: "info", t: `rd uses Vs,12m = 230 m/s instead of ${INP.vs12} m/s (upper bound for forward analyses, Cetin et al. 2026, JGGE).` });
-  if (INP.vs12 < 90) items.push({ lvl: "warn", t: `Vs,12m = ${INP.vs12} m/s is below 90 m/s, softer than the sites used to develop the rd model.` });
+  if (INP.vs12Src === "default") items.push({ lvl: "info", t: `rd uses Vs,12m = ${UF.vel(VS12_DEFAULT)} (default of the gravel database), because the layer VS values do not cover 0–12 m.` });
+  if (INP.vs12 > 230) items.push({ lvl: "info", t: `rd uses Vs,12m = ${UF.vel(230)} instead of ${UF.vel(INP.vs12)} (upper bound for forward analyses, Cetin et al. 2026, JGGE).` });
+  if (INP.vs12 < 90) items.push({ lvl: "warn", t: `Vs,12m = ${UF.vel(INP.vs12)} is below ${UF.vel(90)}, softer than the sites used to develop the rd model.` });
+  const split = RES.layers.filter(r => r.split && r.ok).map(r => r.idx);
+  if (split.length) items.push({ lvl: "info", t: `Layer${split.length > 1 ? "s" : ""} ${split.join(", ")} cross${split.length > 1 ? "" : "es"} the water table with the test depth above it: N1,90 and VS1 are normalized at the test depth, and σ′v, rd, CSR and Kσ are computed at the middle of the saturated part.` });
   for (const key of ["dpt", "vs"]) {
     const R = RES[key]; if (!R || !R.crit) continue; const b = R.crit[key];
     if (b.drp < 0.001) items.push({ lvl: "err", t: `${key === "dpt" ? "DPT" : "VS"}: DRP = ${pct(b.drp)} – the case is poorly represented in the database; use of the model is discouraged.` });
@@ -212,21 +253,23 @@ function renderWarnings() {
 function renderTable() {
   const pl = Math.round(INP.plTarget * 100), extra = pl !== 50;
   const critD = RES.dpt && RES.dpt.crit ? RES.dpt.crit.idx : null, critV = RES.vs && RES.vs.crit ? RES.vs.crit.idx : null;
-  const mcols = (lbl) => [lbl, "K<sub>σ</sub>", "K<sub>D50</sub>", "CRR<sub>50%</sub>"].concat(extra ? [`CRR<sub>${pl}%</sub>`] : []).concat(["FS", "P<sub>L</sub>", "DRP"]);
-  const dCols = ["C<sub>N</sub>"].concat(mcols("N<sub>1,90</sub>")), vCols = ["C<sub>N</sub>"].concat(mcols("V<sub>S1</sub>"));
-  const common = ["#", "Layer (m)", "z (m)", "σ<sub>v</sub> (kPa)", "σ′<sub>v</sub> (kPa)", "r<sub>d</sub>", "CSR", "K<sub>Mw</sub>"];
+  const mcols = (lbl) => [lbl, "K<sub>σ</sub>", "K<sub>D50</sub>", "CRR<sub>50%</sub>"].concat(extra ? [`CRR<sub>${pl}%</sub>`] : []).concat(["CRR<sub>ref</sub>", "FS", "P<sub>L</sub>", "DRP"]);
+  const dCols = ["C<sub>N</sub>"].concat(mcols("N<sub>1,90</sub>")), vCols = ["C<sub>N</sub>"].concat(mcols(`V<sub>S1</sub> (${U("vel")})`));
+  const common = ["#", `Layer (${U("len")})`, `z (${U("len")})`, `σ<sub>v</sub> (${U("str")})`, `σ′<sub>v</sub> (${U("str")})`, "r<sub>d</sub>", "CSR", "K<sub>Mw</sub>"];
   let h = `<thead><tr class="grp"><th colspan="${common.length}"></th><th colspan="${dCols.length}">DPT model</th><th colspan="${vCols.length}">V<sub>S</sub> model</th></tr><tr>`;
   h += common.concat(dCols, vCols).map(c => `<th>${c}</th>`).join("") + "</tr></thead><tbody>";
   for (const r of RES.layers) {
     const off = !r.ok;
-    h += `<tr class="${off ? "off" : ""}"><td>${r.idx}</td><td>${fmt(r.from, 2)}–${fmt(r.to, 2)}</td><td>${fmt(r.z, 2)}</td><td>${fmt(r.sv, 1)}</td><td>${fmt(r.svp, 1)}</td>`;
+    const zc = r.split ? `<span class="tip" title="Measured at ${dU("len", r.zTest)} ${U("len")} (above the water table); evaluated at the middle of the saturated part">${dU("len", r.z)}†</span>` : dU("len", r.z);
+    h += `<tr class="${off ? "off" : ""}"><td>${r.idx}</td><td>${dU("len", r.from)}–${dU("len", r.to)}</td><td>${zc}</td><td>${dU("str", r.sv)}</td><td>${dU("str", r.svp)}</td>`;
     if (off) { h += `<td colspan="${3 + dCols.length + vCols.length}" class="na">above the water table – not evaluated</td></tr>`; continue; }
     h += `<td>${fmt(r.rd, 3)}</td><td>${fmt(r.csr, 3)}${r.csrSrc === "user" ? "*" : ""}</td><td>${fmt(MODELS.dpt && K_Mw(MODELS.dpt, INP.mw), 3)}</td>`;
     for (const [key, star, cn, dig] of [["dpt", critD, r.cn, 1], ["vs", critV, r.cnv, 0]]) {
       const b = r[key];
       if (!b) { h += `<td colspan="${key === "dpt" ? dCols.length : vCols.length}" class="na">–</td>`; continue; }
-      h += `<td>${fmt(cn, 3)}</td><td class="${star === r.idx ? "star" : ""}">${star === r.idx ? "★ " : ""}${fmt(b.x, dig)}</td><td>${fmt(b.kS, 3)}</td><td>${fmt(b.kD, 3)}</td><td>${fmt(b.crr50, 3)}</td>`;
+      h += `<td>${fmt(cn, 3)}</td><td class="${star === r.idx ? "star" : ""}">${star === r.idx ? "★ " : ""}${key === "vs" ? dU("vel", b.x) : fmt(b.x, dig)}</td><td>${fmt(b.kS, 3)}</td><td>${fmt(b.kD, 3)}</td><td>${fmt(b.crr50, 3)}</td>`;
       if (extra) h += `<td>${fmt(b.crrPL, 3)}</td>`;
+      h += `<td>${fmt(b.crrRef, 3)}</td>`;
       h += `<td class="${b.fs < 1 ? "hi" : "lo"}">${fmt(b.fs, 2)}</td><td class="${b.pli > 0.5 ? "hi" : "lo"}">${pct(b.pli)}</td><td>${pct(b.drp)}</td>`;
     }
     h += "</tr>";
@@ -247,6 +290,7 @@ const EQUATIONS_HTML = `
 <h3>Corrected resistance, Eqs. (1) and (2)</h3>
 <div class="eq">DPT-N<sub>1,90</sub> = DPT-N<sub>field</sub> · (P<sub>a</sub> / σ′<sub>v</sub>)<sup>0.5</sup> · (ER / 90%)</div>
 <div class="eq">V<sub>S1</sub> = V<sub>S</sub> · (P<sub>a</sub> / σ′<sub>v</sub>)<sup>0.25</sup></div>
+<p>σ′<sub>v</sub> is taken at the test depth and not below P<sub>a</sub>/4 = 25.3 kPa, so C<sub>N</sub> ≤ 2.0 (the database has σ′<sub>v</sub> ≥ 27 kPa). V<sub>S1</sub> is computed in m/s, as calibrated. When a layer crosses the water table and its test depth lies above it, N<sub>1,90</sub> and V<sub>S1</sub> are normalized at the test depth, and σ<sub>v</sub>, σ′<sub>v</sub>, r<sub>d</sub>, CSR and K<sub>σ</sub> are computed at the middle of the saturated part of the layer.</p>
 <h3>Unit weight when not given, Eq. (3)</h3>
 <div class="eq">γ<sub>d</sub> = 18.5 + 3 · log<sub>10</sub>(D<sub>50</sub>) &nbsp; (kN/m³, D<sub>50</sub> in mm); the tool adds 2.0 kN/m³ below the water table</div>
 <h3>DPT model, Eq. (10)</h3>
@@ -258,8 +302,12 @@ const EQUATIONS_HTML = `
 <h3>Factor of safety, Eqs. (12) and (13)</h3>
 <div class="eq">FS = CRR(P<sub>L</sub> = 50%) / CSR; &nbsp; CRR(50%) / CRR(P<sub>L</sub>) = exp[−σ<sub>ε</sub> · Φ<sup>−1</sup>(P<sub>L</sub>)], σ<sub>ε</sub> = 0.216 (DPT), 0.286 (V<sub>S</sub>)</div>
 <h3>Adjustment factors (reference: M<sub>w</sub> = 7.5, σ′<sub>v</sub> = 1 atm, D<sub>50</sub> = 4.75 mm)</h3>
-<div class="eq">K<sub>Mw</sub> = (M<sub>w</sub>/7.5)<sup>−1.07</sup>; &nbsp; K<sub>σ</sub> = (σ′<sub>v</sub>/P<sub>a</sub>)<sup>θ2</sup>; &nbsp; K<sub>D50</sub> = (D<sub>50</sub>/4.75)<sup>−θ3</sup>; &nbsp; CSR<sub>ref</sub> = CSR / (K<sub>Mw</sub> K<sub>σ</sub> K<sub>D50</sub>)</div>
-<p>θ2 = 0.34 and θ3 = 0.034 (DPT); θ2 = 0.254 and θ3 = 0.008 (V<sub>S</sub>). CSR<sub>ref</sub> is the ordinate of the triggering-curve plots.</p>
+<div class="eq">K<sub>Mw</sub> = (M<sub>w</sub>/7.5)<sup>−1.07</sup>; &nbsp; K<sub>σ</sub> = (σ′<sub>v</sub>/P<sub>a</sub>)<sup>θ2</sup>; &nbsp; K<sub>D50</sub> = (D<sub>50</sub>/4.75)<sup>−θ3</sup>; &nbsp; CSR<sub>ref</sub> = CSR / (K<sub>Mw</sub> K<sub>σ</sub> K<sub>D50</sub>); &nbsp; CRR<sub>ref</sub> = CRR<sub>PL=50%</sub> / (K<sub>Mw</sub> K<sub>σ</sub> K<sub>D50</sub>)</div>
+<p>θ2 = 0.34 and θ3 = 0.034 (DPT); θ2 = 0.254 and θ3 = 0.008 (V<sub>S</sub>). CSR<sub>ref</sub> is the ordinate of the triggering-curve plots; CRR<sub>ref</sub> is the 50% curve at the layer's N<sub>1,90</sub> or V<sub>S1</sub>.</p>
+<h3>Applicability</h3>
+<p>Only submerged layers are evaluated. Layers with GC &lt; 20% or PI ≥ 15% are outside the scope of the method: they are flagged and left out of the automatic choice of the critical layer. 7% &lt; PI &lt; 15% is flagged because the estimated response may be conservatively biased.</p>
+<h3>Units</h3>
+<p>All calculations are in SI (P<sub>a</sub> = 101.325 kPa, V<sub>S1</sub> in m/s). With Imperial units, inputs are converted to SI (1 ft = 0.3048 m, 1 pcf = 0.157087 kN/m³, 1 psf = 0.0478803 kPa) and results back, so both give the same results. The triggering-curve plots stay in SI, as in Fig. 5 of the paper.</p>
 <h3>Database representativeness probability (method of Cetin et al. 2026, JGGE, Eqs. 21–22)</h3>
 <div class="eq">d<sub>M</sub> = √[(x − μ)<sup>T</sup> Σ<sup>−1</sup> (x − μ)], &nbsp; x = (ln N<sub>1,90</sub> or ln V<sub>S1</sub>, ln D<sub>50</sub>, ln CSR, ln σ′<sub>v</sub>, ln M<sub>w</sub>); &nbsp; DRP = 1 − F<sub>χ²(5)</sub>(d<sub>M</sub>²)</div>
 <p>μ and Σ: mean and covariance of the Table 4 case histories with the same resistance measurement. DRP &gt; 50%: well represented; 5–50%: check the variables that contribute most to d<sub>M</sub>; 0.1–5%: outlier; &lt; 0.1%: poorly represented, use discouraged.</p>`;
@@ -319,8 +367,8 @@ function curveTraces(key, xr, yr) {
     const crit = R.crit ? R.crit.idx : null;
     const out = (r) => r[key].x > F.cap || r[key].csrRef > F.ycap;
     tr.push({ x: L.map(r => Math.min(r[key].x, F.cap)), y: L.map(r => Math.min(r[key].csrRef, F.ycap)), text: L.map(r => String(r.idx)),
-      customdata: L.map(r => [r.idx, fmt(r.csr, 3), fmt(r[key].crr50, 3), pct(r[key].pli), fmt(r[key].fs, 2), fmt(r.z, 2), fmt(r[key].x, 1), fmt(r[key].csrRef, 3), out(r) ? "<br>(outside the axes; drawn on the edge)" : ""]),
-      hovertemplate: `Layer %{customdata[0]} · z = %{customdata[5]} m<br>${key === "dpt" ? "N<sub>1,90</sub>" : "V<sub>S1</sub>"} = %{customdata[6]}<br>CSR = %{customdata[1]} · CSR<sub>ref</sub> = %{customdata[7]}<br>CRR<sub>50%</sub> = %{customdata[2]} · FS = %{customdata[4]}<br>P<sub>L</sub> = %{customdata[3]}%{customdata[8]}<extra></extra>`,
+      customdata: L.map(r => [r.idx, fmt(r.csr, 3), fmt(r[key].crr50, 3), pct(r[key].pli), fmt(r[key].fs, 2), dU("len", r.z), fmt(r[key].x, 1), fmt(r[key].csrRef, 3), out(r) ? "<br>(outside the axes; drawn on the edge)" : ""]),
+      hovertemplate: `Layer %{customdata[0]} · z = %{customdata[5]} ${U("len")}<br>${key === "dpt" ? "N<sub>1,90</sub>" : "V<sub>S1</sub>"} = %{customdata[6]}<br>CSR = %{customdata[1]} · CSR<sub>ref</sub> = %{customdata[7]}<br>CRR<sub>50%</sub> = %{customdata[2]} · FS = %{customdata[4]}<br>P<sub>L</sub> = %{customdata[3]}%{customdata[8]}<extra></extra>`,
       mode: "markers+text", textposition: "middle right", textfont: { size: 13, color: "#14283f", family: "Arial Black, Arial, sans-serif" }, name: "This profile",
       marker: { symbol: L.map(r => (out(r) ? "triangle-up" : "diamond")), size: L.map(r => (r.idx === crit ? 18 : 13)), color: L.map(r => (r.idx === crit ? "#f5c518" : "#14283f")), line: { color: "#000", width: 1.5 } } });
   }
@@ -370,27 +418,27 @@ function renderCurves() {
   }
 }
 function renderDepth() {
-  const L = RES.layers, zmax = Math.max(...L.map(r => r.to)) * 1.02;
-  const bounds = [...new Set(L.flatMap(r => [r.from, r.to]))];
+  const L = RES.layers, zU = (z) => fromSI("len", z), zmax = zU(Math.max(...L.map(r => r.to))) * 1.02, gwtU = zU(INP.gwt);
+  const bounds = [...new Set(L.flatMap(r => [r.from, r.to]))].map(zU);
   const shapes = bounds.map(z => ({ type: "line", xref: "paper", x0: 0, x1: 1, y0: z, y1: z, line: { color: "#e2e6ec", width: 1 } }))
-    .concat([{ type: "line", xref: "paper", x0: 0, x1: 1, y0: INP.gwt, y1: INP.gwt, line: { color: "#2468a8", width: 1.4, dash: "dash" } }]);
-  const gwtNote = [{ xref: "paper", x: 0.98, y: INP.gwt, xanchor: "right", yanchor: "bottom", text: "GWT", showarrow: false, font: { size: 10, color: "#2468a8" } }];
-  const yax = ax("Depth (m)", { range: [zmax, 0] });
+    .concat([{ type: "line", xref: "paper", x0: 0, x1: 1, y0: gwtU, y1: gwtU, line: { color: "#2468a8", width: 1.4, dash: "dash" } }]);
+  const gwtNote = [{ xref: "paper", x: 0.98, y: gwtU, xanchor: "right", yanchor: "bottom", text: "GWT", showarrow: false, font: { size: 10, color: "#2468a8" } }];
+  const yax = ax(`Depth (${U("len")})`, { range: [zmax, 0] });
   const base = (title, xt, extra) => ({ title: { text: title, font: { size: 13 }, x: 0.02, xanchor: "left" }, font: FONT, paper_bgcolor: "#fff", plot_bgcolor: "#fff", hovermode: "closest",
     margin: { l: 52, r: 12, t: 36, b: 96 }, xaxis: ax(xt, extra), yaxis: yax, shapes, annotations: gwtNote,
     showlegend: true, legend: { orientation: "h", x: 0, xanchor: "left", y: -0.16, yanchor: "top", font: { size: 10.5 } } });
-  const ser = (key, f) => { const P = L.filter(r => r[key]); return { y: P.map(r => r.z), x: P.map(r => f(r)), idx: P.map(r => r.idx) }; };
+  const ser = (key, f) => { const P = L.filter(r => r[key]); return { y: P.map(r => zU(r.z)), x: P.map(r => f(r)), idx: P.map(r => r.idx) }; };
   const DCOL = "#c0392b", VCOL = "#2468a8";
   const tr = (s, name, col, sym, axis, dash) => Object.assign({ x: s.x, y: s.y, text: s.idx.map(i => "Layer " + i), name, mode: "markers",
-    marker: { color: col, size: 9, symbol: sym, line: { color: "#1a1a1a", width: 0.8 } }, hovertemplate: "%{text}<br>z = %{y:.2f} m<br>%{x:.3f}<extra>" + name + "</extra>" }, axis ? { xaxis: axis } : {});
+    marker: { color: col, size: 9, symbol: sym, line: { color: "#1a1a1a", width: 0.8 } }, hovertemplate: "%{text}<br>z = %{y:.2f} " + U("len") + "<br>%{x:.3f}<extra>" + name + "</extra>" }, axis ? { xaxis: axis } : {});
   // resistance (two x axes)
-  const d = ser("dpt", r => r.dpt.x), v = ser("vs", r => r.vs.x);
+  const d = ser("dpt", r => r.dpt.x), v = ser("vs", r => fromSI("vel", r.vs.x));
   const l1 = base("Corrected resistance", "DPT-N<sub>1,90</sub>", { rangemode: "tozero", color: DCOL });
-  l1.xaxis2 = ax("V<sub>S1</sub> (m/s)", { overlaying: "x", side: "top", rangemode: "tozero", color: VCOL, mirror: false, showgrid: false });
+  l1.xaxis2 = ax(`V<sub>S1</sub> (${U("vel")})`, { overlaying: "x", side: "top", rangemode: "tozero", color: VCOL, mirror: false, showgrid: false });
   l1.margin.t = 78; l1.title.y = 0.985; l1.title.yanchor = "top";
   Plotly.react("dRes", [tr(d, "N<sub>1,90</sub>", DCOL, "circle"), tr(v, "V<sub>S1</sub>", VCOL, "square", "x2")], l1, CFG);
   // CSR and CRR
-  const csr = { y: L.filter(r => r.ok).map(r => r.z), x: L.filter(r => r.ok).map(r => r.csr), idx: L.filter(r => r.ok).map(r => r.idx) };
+  const csr = { y: L.filter(r => r.ok).map(r => zU(r.z)), x: L.filter(r => r.ok).map(r => r.csr), idx: L.filter(r => r.ok).map(r => r.idx) };
   Plotly.react("dCsr", [tr(csr, "CSR", "#14283f", "diamond"), tr(ser("dpt", r => r.dpt.crr50), "CRR<sub>50%</sub> DPT", DCOL, "circle", null, "dot"), tr(ser("vs", r => r.vs.crr50), "CRR<sub>50%</sub> V<sub>S</sub>", VCOL, "square", null, "dot")],
     base("CSR and CRR", "CSR, CRR", { rangemode: "tozero" }), CFG);
   // PL
@@ -422,15 +470,18 @@ Object.values(INPUT_IDS).forEach(id => $(id).addEventListener("input", schedule)
 Object.values(INPUT_IDS).forEach(id => $(id).addEventListener("change", schedule));
 function flash(b, t) { const o = b.textContent; b.textContent = t; b.disabled = true; setTimeout(() => { b.textContent = o; b.disabled = false; }, 1600); }
 
+/* o and the layers of loadState hold SI values; they are shown in the current units */
+const showSI = (q, v) => (isNum(v) ? String(+fromSI(q, v).toFixed(TYPED_DIGITS[q])) : v);
 function setInputs(o) {
   const set = (id, v) => { $(id).value = v === null || v === undefined ? "" : v; };
-  set("iMw", o.mw); set("iPga", o.pga); set("iGwt", o.gwt); set("iVs12", o.vs12);
+  set("iMw", o.mw); set("iPga", o.pga); set("iGwt", showSI("len", o.gwt)); set("iVs12", showSI("vel", o.vs12));
   set("iPl", o.pl ?? 50); set("iEr", o.er ?? 90);
 }
 function setProject(p) { Object.entries(PROJECT_IDS).forEach(([k, id]) => ($(id).value = (p && p[k]) || "")); }
 function loadState(s) {
+  if (s.units && UNITS[s.units] && s.units !== unitSys) { unitSys = s.units; $("iUnits").value = unitSys; setUnitFormat(); }
   setInputs(s.inp || {}); setProject(s.project || {});
-  layers = (s.layers || []).map(l => { const o = blankLayer(); LAYER_KEYS.forEach(k => (o[k] = l[k] === null || l[k] === undefined ? "" : String(l[k]))); return o; });
+  layers = (s.layers || []).map(l => { const o = blankLayer(); LAYER_KEYS.forEach(k => { const v = l[k]; o[k] = v === null || v === undefined ? "" : String(LAYER_Q[k] && isNum(v) ? showSI(LAYER_Q[k], v) : v); }); return o; });
   if (!layers.length) layers.push(blankLayer(0));
   renderProfile();
   updateCritSelects(readLayers());
@@ -441,10 +492,11 @@ function loadState(s) {
 function currentState() {
   const g = (id) => $(id).value;
   return {
-    tool: "Gravel Liquefaction Tool", version: "1.0.0", saved: new Date().toISOString(),
-    inp: { mw: num(g("iMw")), pga: num(g("iPga")), gwt: num(g("iGwt")), vs12: num(g("iVs12")), pl: num(g("iPl")), er: num(g("iEr")), critDPT: g("iCritDPT"), critVS: g("iCritVS") },
+    tool: "Gravel Liquefaction Tool", version: "1.1.0", saved: new Date().toISOString(), units: unitSys,
+    note: "All values in SI (m, kN/m3, m/s, kPa; D50 in mm); 'units' is only the display choice.",
+    inp: { mw: num(g("iMw")), pga: num(g("iPga")), gwt: rnd(toSI("len", num(g("iGwt"))), 3), vs12: rnd(toSI("vel", num(g("iVs12"))), 1), pl: num(g("iPl")), er: num(g("iEr")), critDPT: g("iCritDPT"), critVS: g("iCritVS") },
     project: Object.fromEntries(Object.entries(PROJECT_IDS).map(([k, id]) => [k, $(id).value])),
-    layers: layers.map(l => Object.fromEntries(LAYER_KEYS.map(k => [k, TEXT_KEYS.has(k) ? l[k] : num(l[k])]))),
+    layers: layers.map(l => Object.fromEntries(LAYER_KEYS.map(k => [k, TEXT_KEYS.has(k) ? l[k] : (LAYER_Q[k] ? rnd(toSI(LAYER_Q[k], num(l[k])), TYPED_DIGITS[LAYER_Q[k]]) : num(l[k]))]))),
   };
 }
 document.querySelectorAll("[data-example]").forEach(b => b.addEventListener("click", () => {
@@ -456,13 +508,14 @@ $("saveJson").addEventListener("click", () => {
   const s = currentState();
   saveBlob(fileStem() + "_inputs.json", new Blob([JSON.stringify(s, null, 2)], { type: "application/json" }));
 });
-$("clearAll").addEventListener("click", () => { loadState({ inp: { mw: 7.5, pga: 0.3, gwt: 1.5, vs12: null, pl: 50, er: 90 }, project: {}, layers: [] }); });
+$("clearAll").addEventListener("click", () => { loadState({ units: unitSys, inp: { mw: 7.5, pga: 0.3, gwt: 1.5, vs12: null, pl: 50, er: 90 }, project: {}, layers: [] }); });
 Object.values(PROJECT_IDS).forEach(id => $(id).addEventListener("input", () => {}));
 $("resetSizes").addEventListener("click", (e) => { e.preventDefault(); if (window.toolResetSizes) window.toolResetSizes(); });
 
 /* ================= helpers ================= */
 function esc(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function pct(v) { if (!isNum(v)) return "–"; const p = v * 100; return p >= 99.95 ? ">99.9%" : p < 0.05 ? "<0.1%" : (p < 1 || p > 99 ? p.toFixed(1) : p.toFixed(0)) + "%"; }
+function rnd(v, n) { return isNum(v) ? +v.toFixed(n) : v; }
 function range(a, b, s) { const o = []; for (let x = a; x <= b + 1e-9; x += s) o.push(+x.toFixed(6)); return o; }
 function fileStem() {
   const p = ($("pProject").value + " " + $("pSite").value).trim().replace(/[^\w\-]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 60);
@@ -473,4 +526,5 @@ function saveBlob(name, blob) { const a = document.createElement("a"); a.href = 
 /* start with one empty layer */
 $("pDate").value = new Date().toISOString().slice(0, 10);
 layers = [blankLayer(0)];
+$("iUnits").value = "si"; setUnitFormat();
 renderProfile(); recompute();

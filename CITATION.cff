@@ -3,7 +3,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it as below, together with the paper that describes the method."
 type: software
 title: "Gravel Liquefaction Triggering Tool"
-version: "1.0.0"
+version: "1.1.0"
 date-released: "2026-11-17"
 license: BSD-3-Clause
 abstract: >-
